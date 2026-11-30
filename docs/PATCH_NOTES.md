@@ -1,3 +1,8 @@
+# Pending next public release - Rolling four-week calendar
+
+- Replace the monthly grid with this week and the next three weeks (28 days), keeping Monday–Sunday columns. Show dates across month/year boundaries without dimming next-month events.
+- Navigate four weeks at a time; Today restores the current window. Preserve event filters, local/EVE time, recurring events and day/event selection. Applies to Dashboard and Operations Calendar grids.
+
 # EveTools v1.0.3 - Corporation Contracts fixes
 
 - Fix browser memory exhaustion on large contract histories by sharing party/location lookup dictionaries and processing the history once per render. Keep full saved history, 50-row pagination, filters and CSV export.

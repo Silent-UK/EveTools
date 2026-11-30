@@ -1,3 +1,4 @@
+import {fourWeekRange} from './operation-calendar-range.mjs';
 import {operationKinds,manualKinds} from './operation-kinds.mjs';
 
 import {calendarOccurrences,recurrenceLabels} from './operation-recurrence.mjs';
@@ -5,7 +6,6 @@ import {calendarOccurrences,recurrenceLabels} from './operation-recurrence.mjs';
 const day=86400000;
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const isoDay=time=>new Date(time).toISOString().slice(0,10);
-const monthStart=key=>Date.parse(key+'-01T00:00:00Z');
 
 const audienceLabels={all:'Show to all',directors:'Show to directors',private:'Only me',calendar:'Calendar access only'};
 
@@ -13,7 +13,7 @@ export function operationCalendarUI({api,intro,toast,embedded=false,onSaved,pref
  const rootId=embedded?'home-month-calendar':'operations-calendar';
  const formId=rootId+'-form';
  const endpoint=embedded?'/calendar':'/corporation/calendar';
- let data, view=embedded&&!globalThis.matchMedia?.('(max-width: 650px)').matches?'month':'upcoming', zone='utc', month, selectedDay='', editing=null, showTimers=true;
+ let data, view=embedded&&!globalThis.matchMedia?.('(max-width: 650px)').matches?'month':'upcoming', zone='utc', weeksOffset=0, selectedDay='', editing=null, showTimers=true;
  const filters={kind:'',region:'',system:''};
  let filterScope;
  function loadEventType(){
@@ -63,9 +63,7 @@ export function operationCalendarUI({api,intro,toast,embedded=false,onSaved,pref
    ${rows.map(eventRow).join('')}</section>`).join('');
  }
  function monthView(events){
-  const first=monthStart(month), date=new Date(first);
-  const offset=(date.getUTCDay()+6)%7;
-  const count=Math.ceil((offset+new Date(Date.UTC(date.getUTCFullYear(),date.getUTCMonth()+1,0)).getUTCDate())/7)*7;
+  const window=fourWeekRange(dayKey(Date.now()),weeksOffset);
   const byDay=new Map();
   for(const event of events){
    const key=dayKey(event.starts);
@@ -73,15 +71,16 @@ export function operationCalendarUI({api,intro,toast,embedded=false,onSaved,pref
    byDay.get(key).push(event);
   }
   const today=dayKey(Date.now());
-  const cells=Array.from({length:count},(_,i)=>{
-   const time=first+(i-offset)*day,key=isoDay(time),rows=byDay.get(key)||[];
-   return `<button class="ops-day ${key.slice(0,7)===month?'':'outside-month'}" data-ops-day="${key}" aria-pressed="${key===selectedDay}" ${key===today?'aria-current="date"':''} aria-label="${key}, ${rows.length} events">
-    <span class="ops-day-number">${Number(key.slice(-2))}</span>
+  const cells=window.days.map(key=>{
+   const time=Date.parse(key+'T00:00:00Z'),rows=byDay.get(key)||[];
+   return `<button class="ops-day" data-ops-day="${key}" aria-pressed="${key===selectedDay}" ${key===today?'aria-current="date"':''} aria-label="${key}, ${rows.length} events">
+    <span class="ops-day-number">${new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',timeZone:'UTC'}).format(time)}</span>
     ${rows.slice(0,2).map(e=>`<span class="ops-day-event" data-kind="${e.kind}">${clock(e.starts)} ${esc(e.title)}</span>`).join('')}
     ${rows.length>2?`<small>+${rows.length-2} more</small>`:''}</button>`;
   });
-  const label=new Intl.DateTimeFormat('en-GB',{month:'long',year:'numeric',timeZone:'UTC'}).format(first);
-  return `<div class="ops-month-bar"><button data-ops-action="prev" aria-label="Previous month">‹</button><h2>${label}</h2><button data-ops-action="next" aria-label="Next month">›</button><button data-ops-action="today">Today</button></div>
+  const rangeLabel=time=>new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}).format(time);
+  const label=rangeLabel(window.start)+' – '+rangeLabel(window.end-day);
+  return `<div class="ops-month-bar"><button data-ops-action="prev" aria-label="Previous four weeks">‹</button><h2>${label}</h2><button data-ops-action="next" aria-label="Next four weeks">›</button><button data-ops-action="today">Today</button></div>
    <div class="ops-month">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(name=>`<span class="ops-weekday">${name}</span>`).join('')}${cells.join('')}</div>
    ${selectedDay?`<div class="ops-day-agenda"><h2>Events on ${selectedDay}</h2>${agenda(byDay.get(selectedDay)||[])}</div>`:''}`;
  }
@@ -111,8 +110,8 @@ export function operationCalendarUI({api,intro,toast,embedded=false,onSaved,pref
   </form>`;
  }
  function content(){
-  const now=Date.now(),first=monthStart(month);
-  const events=view==='month'?filtered(first-8*day,first+44*day):filtered(now,now+90*day);
+  const now=Date.now(),window=fourWeekRange(dayKey(now),weeksOffset);
+  const events=view==='month'?filtered(window.start-day,window.end+day):filtered(now,now+90*day);
   const count=days=>filtered(now,now+days*day).filter(e=>e.starts>=now&&e.starts<now+days*day).length;
   const upcoming=events.filter(e=>e.starts>=now || (!e.manual&&e.starts>=now-7*day));
   const choices=key=>[...new Set(data.events.map(e=>e[key]).filter(Boolean))].sort().map(v=>[v,v]);
@@ -120,7 +119,7 @@ export function operationCalendarUI({api,intro,toast,embedded=false,onSaved,pref
   return `<section class="panel compact ops-toolbar" ${editing!==null?'inert':''}>
    ${embedded?'<h2>Calendar</h2>':''}<div class="ops-view-switch${embedded?' ops-embedded-switch':''}" aria-label="Calendar view">
     <button class="${view==='upcoming'?'primary':''}" aria-pressed="${view==='upcoming'}" data-ops-action="upcoming">Upcoming</button>
-    <button class="${view==='month'?'primary':''}" aria-pressed="${view==='month'}" data-ops-action="month">Month</button>
+    <button class="${view==='month'?'primary':''}" aria-pressed="${view==='month'}" data-ops-action="month">4 weeks</button>
    </div>
    <button aria-pressed="${showTimers}" data-ops-action="timers">Event timers: ${showTimers?'On':'Off'}</button>
    <div class="ops-metrics"><span><strong>${count(1)}</strong> Next 24 hours</span><span><strong>${count(7)}</strong> Next 7 days</span></div>
@@ -142,9 +141,7 @@ export function operationCalendarUI({api,intro,toast,embedded=false,onSaved,pref
   if(focusSelector)root.querySelector(focusSelector)?.focus();
  }
  function setMonth(step){
-  const date=new Date(monthStart(month));
-  date.setUTCMonth(date.getUTCMonth()+step);
-  month=isoDay(date).slice(0,7);
+  weeksOffset+=step*4;
   selectedDay='';
  }
  document.addEventListener('click',async e=>{
@@ -177,7 +174,7 @@ export function operationCalendarUI({api,intro,toast,embedded=false,onSaved,pref
   if(action==='cancel')editing=null;
   if(action==='month'||action==='upcoming')view=action;
   if(action==='prev'||action==='next')setMonth(action==='prev'?-1:1);
-  if(action==='today'){selectedDay=dayKey(Date.now());month=selectedDay.slice(0,7);}
+  if(action==='today'){selectedDay=dayKey(Date.now());weeksOffset=0;}
   update(`[data-ops-action="${action}"]`);
  });
  document.addEventListener('change',e=>{
@@ -222,7 +219,6 @@ export function operationCalendarUI({api,intro,toast,embedded=false,onSaved,pref
  function mount(calendarData){
   data=calendarData;
   loadEventType();
-  month??=dayKey(Date.now()).slice(0,7);
   editing=null;
   return `<div id="${rootId}" class="ops-workspace">${content()}</div>`;
  }
@@ -237,7 +233,7 @@ export function operationCalendarUI({api,intro,toast,embedded=false,onSaved,pref
    if(!event)return;
    view='month';
    selectedDay=dayKey(Number.isFinite(starts)?starts:event.starts);
-   month=selectedDay.slice(0,7);
+   weeksOffset=Math.floor((Date.parse(selectedDay+'T00:00:00Z')-fourWeekRange(dayKey(Date.now())).start)/(7*day));
    update(`[data-ops-day="${selectedDay}"]`);
    document.querySelector(`#${rootId} .ops-day-agenda`)?.scrollIntoView({block:'nearest'});
   }
