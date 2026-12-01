@@ -1,6 +1,7 @@
 export const homeCategories=[
  {id:'announcements',label:'Corporation Announcements',icon:'▤',open:true},
  {id:'attacks',label:'Structures Under Attack',icon:'⚔',tone:'danger',open:true},
+ {id:'unanchoring',label:'Unanchoring Structures',icon:'◷',tone:'warning',open:true},
  {id:'anchoringDrills',label:'Anchoring Moon Drills',icon:'☾',tone:'warning',open:true},
  {id:'reinforcedDrills',label:'Reinforced Moon Drills',icon:'☾',tone:'danger',open:true},
  {id:'reinforcedOffices',label:'Reinforced Customs Offices',icon:'◎',tone:'danger',open:true},

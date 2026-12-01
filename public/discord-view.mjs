@@ -11,7 +11,7 @@ export function discordUI({api,esc,intro,date,refresh,toast,context}){
   const destinations=keys.map(destination).join('');
   const groups=[
    ['Dens',['denReinforced','denAttacked','structureDestroyed']],
-   ['Structures',['structureAttacked','structureReinforced','structureAnchoring']],
+   ['Structures',['structureAttacked','structureReinforced','structureAnchoring','structureUnanchoring']],
    ['Moons',['moonReady','moonFractured','towerAttacked']],
    ['Pilots',['corpDeparture','corpJoin']],
    ['Groups',['groupJoin','groupLeave','groupRequest']],

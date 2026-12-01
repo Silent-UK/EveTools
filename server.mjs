@@ -490,14 +490,15 @@ export function createApp(config) {
    const calendarData=homeCalendar(access,prefs,now,false);
    const feed=homeFeed(db,req.session.user_id,prefs,calendarData,now);
    feed.attacks=access.allowed.includes('corp-structures')&&prefs['corp-structures']!==false?dashboardAttacks(db,corp.snapshot(),calendarData.events,now):[];
-   const timers=showTimers&&prefs['home-show-upcomingTimers']!==false
-    ?timerboard.dashboardReinforcements(now,[...feed.reinforcedOffices,...feed.corpReinforced,...feed.reinforcedDrills])
+   const timers=showTimers&&(prefs['home-show-upcomingTimers']!==false||prefs['home-show-unanchoring']!==false)
+    ?timerboard.dashboardReinforcements(now,[...feed.reinforcedOffices,...feed.corpReinforced,...feed.reinforcedDrills,...feed.unanchoring])
     :[];
    if(showTimers){
     feed.monthCalendar.events.push(...timerboard.calendarEvents(now));
     feed.monthCalendar.events.sort((a,b)=>a.starts-b.starts);
    }
    const pluginEvents=homePluginEvents(db,req,prefs,srp,services,timers,now);
+   pluginEvents.unanchoring=[...feed.unanchoring,...pluginEvents.unanchoring].sort((a,b)=>a.at-b.at);
    res.json({...feed,...pluginEvents,...community.dashboard(req,pluginEvents)});
   });
   app.post('/api/home/attacks/clear',async(req,res)=>{

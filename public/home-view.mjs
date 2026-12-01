@@ -21,7 +21,7 @@ function eventRow(event,category,readOnly){
  const target=event.calendarEventId?`data-home-calendar-event="${Number(event.calendarEventId)}" data-home-calendar-time="${Number(event.at)}"`:event.pilotId&&!event.accountWide&&event.page!=='contracts'
   ?`data-my-target="${esc(event.page)}" data-my-pilot="${Number(event.pilotId)}"`
   :`data-nav="${esc(event.page)}"${event.homeAction?` data-home-action="${esc(event.homeAction)}"`:''}`;
- const countdown=['Exits','Completes'].includes(event.timeLabel)&&Number.isFinite(event.at);
+ const countdown=['Exits','Completes','Unanchors'].includes(event.timeLabel)&&Number.isFinite(event.at);
  const pi=event.page==='pi';
  const title=pi?event.pilot+' · '+event.title:event.title;
  const pilotImage=portrait(event.pilotId,'home-pilot-portrait');

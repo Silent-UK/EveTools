@@ -1,4 +1,4 @@
-export const timerStages=['Armor','Final','Anchoring'];
+export const timerStages=['Armor','Final','Anchoring','Unanchoring'];
 export const timerStances=['Friendly','Hostile','Neutral'];
 export const timerTypes=[
  'Astrahus','Fortizar','Keepstar','Athanor','Tatara','Raitaru','Azbel','Sotiyo',
@@ -13,12 +13,12 @@ export function parseTimerDetail(detail, systemOverride = ""){
  const system=typedSystem
   ? (/^[\w-]{1,64}$/.test(typedSystem)?typedSystem.toUpperCase():'')
   : name?.match(/^([\w-]+)\s+-\s+\S/)?.[1]||'';
- const end=lines.at(-1)?.match(/^(Reinforced until|Anchoring until) (\d{4})\.(\d{2})\.(\d{2}) (\d{2}:\d{2}:\d{2})$/i);
+ const end=lines.at(-1)?.match(/^(Reinforced until|Anchoring until|Unanchoring until) (\d{4})\.(\d{2})\.(\d{2}) (\d{2}:\d{2}:\d{2})$/i);
  if(lines.length<2||name.length>200||!end)return null;
  const iso=`${end[2]}-${end[3]}-${end[4]}T${end[5]}.000Z`;
  const at=Date.parse(iso);
  if(!Number.isFinite(at)||new Date(at).toISOString()!==iso)return null;
- return {name,system,at,anchoring:end[1].toLowerCase()==='anchoring until'};
+ return {name,system,at,anchoring:end[1].toLowerCase()==='anchoring until',unanchoring:end[1].toLowerCase()==='unanchoring until'};
 }
 
 
@@ -36,5 +36,5 @@ export function timerDiscordCommand(timer){
   }else if(!/\[[^\]]+\]\s*$/.test(detail)&&clean(timer.ownerName))detail+=' ['+clean(timer.ownerName)+']';
  }
  // Range is a clipboard-format placeholder; it is not used to calculate the timer.
- return `/add_timer stage:${clean(timer.stage)} type:${clean(type)} stance:${clean(timer.stance)} detail:${detail}\n15 km\n${timer.stage==='Anchoring'?'Anchoring until':'Reinforced until'} ${stamp} owner_ticker:${clean(timer.ticker)}`;
+ return `/add_timer stage:${clean(timer.stage)} type:${clean(type)} stance:${clean(timer.stance)} detail:${detail}\n15 km\n${timer.stage==='Unanchoring'?'Unanchoring until':timer.stage==='Anchoring'?'Anchoring until':'Reinforced until'} ${stamp} owner_ticker:${clean(timer.ticker)}`;
 }

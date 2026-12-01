@@ -1,3 +1,8 @@
+# Pending next public release - Structure unanchoring timers
+
+- Read corporation StructureUnanchoring notification durations and ESI unanchors_at timestamps. Show countdowns in an expanded Dashboard section, Timerboard and Calendar. Hide completed, destroyed or cancelled timers when a newer structure snapshot confirms the cancellation.
+- Add manual Unanchoring timers and an opt-in Structure Unanchoring Discord destination with duplicate/retry protection.
+
 # Pending next public release - Rolling four-week calendar
 
 - Replace the monthly grid with this week and the next three weeks (28 days), keeping Monday–Sunday columns. Show dates across month/year boundaries without dimming next-month events.
