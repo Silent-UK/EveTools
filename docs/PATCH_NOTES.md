@@ -1,12 +1,13 @@
-# Pending next public release - Structure unanchoring timers
+# EveTools v1.0.3 - Expanded update (6 December 2026)
 
-- Read corporation StructureUnanchoring notification durations and ESI unanchors_at timestamps. Show countdowns in an expanded Dashboard section, Timerboard and Calendar. Hide completed, destroyed or cancelled timers when a newer structure snapshot confirms the cancellation.
-- Add manual Unanchoring timers and an opt-in Structure Unanchoring Discord destination with duplicate/retry protection.
+- Personal and Corporation Wallet: FIFO trading profit, fees, estimated stock and age, cash-flow charts, spending breakdowns, character/division comparisons, saved filters and CSV exports. Unknown purchase costs remain explicit; division stock stays separate unless pooled.
+- Calendar: rolling four-week view on Dashboard and Operations Calendar, with existing filters and recurring events preserved.
+- Structures: unanchoring countdowns on Dashboard, Calendar and Timerboard, manual Unanchoring timers and an optional Discord alert.
+- Dashboard: cleared or superseded attack alerts stay hidden, including delayed notification imports.
+- Discord Timerboard: reinforcement timers remain for one hour after exit, unless marked Saved. Completed anchoring/unanchoring timers still clear on completion.
+- Includes the existing v1.0.3 Corporation Contracts performance, Corporation/Alliance classification and active-status default fixes.
 
-# Pending next public release - Rolling four-week calendar
-
-- Replace the monthly grid with this week and the next three weeks (28 days), keeping Monday–Sunday columns. Show dates across month/year boundaries without dimming next-month events.
-- Navigate four weeks at a time; Today restores the current window. Preserve event filters, local/EVE time, recurring events and day/event selection. Applies to Dashboard and Operations Calendar grids.
+Back up your database and existing encryption key before updating. No new EVE scopes are required. This expanded release retains version 1.0.3; existing 1.0.3 installations must update to the new commit/package to receive these additions.
 
 # EveTools v1.0.3 - Corporation Contracts fixes
 

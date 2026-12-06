@@ -10,7 +10,7 @@ test('Discord posts opt-in alerts and one daily digest, then edits the existing 
  const now=Date.parse('2026-11-16T09:00:00Z'),hour=3600000;
  const db=new DatabaseSync(':memory:');
  try{
-  db.exec(`CREATE TABLE users(id INTEGER,admin INTEGER,main_id INTEGER);
+  db.exec(`CREATE TABLE notification_dismissals(user_id INTEGER,event_key TEXT,dismissed INTEGER); CREATE TABLE users(id INTEGER,admin INTEGER,main_id INTEGER);
    CREATE TABLE characters(id INTEGER,user_id INTEGER,name TEXT);
    CREATE TABLE snapshots(character_id INTEGER,kind TEXT,data TEXT,updated INTEGER);
    CREATE TABLE den_notification_checks(character_id INTEGER,checked INTEGER); CREATE TABLE discord_accounts(user_id INTEGER,discord_id TEXT);
@@ -74,6 +74,15 @@ test('Discord posts opt-in alerts and one daily digest, then edits the existing 
   save('timerboard',['timerboard'],false);
   await service.tick(now+240000);
   assert.doesNotMatch(sends.at(-1).body.content,/Mercenary Den/);
+  timers.push({id:'reinforcement-recent',at:now-30*60000,name:'Recently exited',stage:'Final'},
+   {at:now-hour,name:'Expired grace',stage:'Final'},
+   {at:now-60000,name:'Completed anchoring',stage:'Anchoring'});
+  await service.tick(now+250000);
+  assert.match(sends.at(-1).body.content,/Recently exited/);
+  assert.doesNotMatch(sends.at(-1).body.content,/Expired grace|Completed anchoring/);
+  db.prepare('INSERT INTO notification_dismissals VALUES(?,?,?)').run(1,'dashboard-saved-structure:reinforcement-recent:'+String(now-30*60000),now);
+  await service.tick(now+260000);
+  assert.doesNotMatch(sends.at(-1).body.content,/Recently exited/);
   snapshot.structures[0].name='Corporation Metenox';
   snapshot.customsOffices={attacks:[{id:5,at:now},{id:999,at:now}]};
   events.push({id:'reinforcement-5',kind:'reinforcement',title:'Corporation Metenox',starts:now+hour});

@@ -76,3 +76,5 @@ EveTools is released under **[AGPL-3.0-only](LICENSE)** and incorporates the VYR
 EVE Online and CCP assets belong to CCP Games. EveTools is not affiliated with or endorsed by CCP. See [CCP's developer resources](https://developers.eveonline.com/) for ESI, SSO and static data.
 
 Originally developed as STEMP Tools. Public releases use their own version history; existing corporation installations are independent.
+
+Personal and Corporation Wallet include FIFO trading profit, explicit unknown-cost and fee coverage, inventory-cost estimates, cash-flow charts, comparisons and saved presets. See [Wallet analytics](docs/WALLET.md) for matching rules and history limitations.

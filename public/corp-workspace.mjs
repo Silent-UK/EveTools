@@ -1,3 +1,4 @@
+import {corporationWalletController} from './corporation-wallet.mjs';
 import {moonGooView} from './moon-goo-view.mjs';
 import {corpPages,csv,DAY,matches,inDates,validateDates,expiry,marketOrders,filterMembers,memberBand,stockAt,runway,structureReasons,fuelPlan,transferRow} from './corp-workspace-model.mjs';
 import {walletRows,walletBreakdown} from './wallet-view.mjs';
@@ -118,17 +119,8 @@ export function corporationWorkspace({api,intro,context,refresh,toast}){
    '<small>Structure ACLs, container locks, location scopes and base assignments may affect actual access.</small>';
  }
  async function wallet(){
-  const d=await api('/corporation/wallet'),divisions=d.rows||[],selected=f.division?divisions.filter(r=>String(r.division)===f.division):divisions;
-  const raw=walletRows(selected.map(r=>({id:r.division,name:r.name,data:{journal:r.journal,transactions:r.transactions,names:d.names||{}}})),{...f,type:'',days:f.from||f.to?'all':f.days}).filter(r=>inDates(r.date,f));
-  const rows=raw.filter(r=>(!f.type||r.transaction_type===f.type)&&(f.flows==='all'||(f.flows==='transfers')===transferRow(r))),incoming=rows.reduce((n,r)=>n+Math.max(0,r.amount||0),0),outgoing=rows.reduce((n,r)=>n-Math.min(0,r.amount||0),0);
-  const types=options(raw,'transaction_type');
-  setExport(['Date UTC','Division','Type','Detail','Counterparty','Quantity','Unit price ISK','Amount ISK','Balance ISK'],rows.map(r=>[r.date,r.pilot,r.transaction_type,r.detail,r.parties,r.quantity,r.unit_price,r.amount,r.balance]));
-  return pageStart('Corporation Wallet','Journal and transactions overlap; view them separately. Net cash flow is not profit.',d)+stats([['Corporation balance · ISK',divisions.length?num(divisions.reduce((n,r)=>n+r.balance,0)):'Unavailable'],['Recorded in · ISK',num(incoming)],['Recorded out · ISK',num(outgoing)],['Net cash flow · ISK',num(incoming-outgoing)]])+
-   toolbar(input('q','Search')+pick('division','Division',[['','All divisions'],...divisions.map(r=>[r.division,r.name])])+pick('mode','View',[['journal','Journal'],['transactions','Market transactions']])+pick('days','Period · dates override',[['7','7 days'],['30','30 days'],['90','90 days'],['all','All retained']])+input('from','From · UTC','date')+input('to','To · UTC','date')+pick('direction','Direction',[['','All'],['in','ISK in'],['out','ISK out']])+pick('type','Category',types)+(f.mode==='journal'?pick('flows','Cash flow',[['all','All'],['transfers','Transfers / donations'],['operating','Other cash flow']]):''))+
-   details('Wallet divisions',table(['Division','Balance · ISK'],divisions.map(r=>td(esc(r.name),num(r.balance)))))+
-   details('Breakdown · current filters',table(['Category','Entries','In · ISK','Out · ISK','Net · ISK'],walletBreakdown(rows).map(r=>td(esc(text(r.type)),num(r.count),num(r.income),num(r.expense),num(r.income-r.expense)))))+
-   paginate(rows,r=>td(utc(r.date),esc(r.pilot),esc(text(r.transaction_type)),esc(r.detail),esc(r.parties),f.mode==='transactions'?num(r.quantity)+' × '+num(r.unit_price):num(r.balance),num(r.amount)),['Date · UTC','Division','Category','Description / item','Parties',f.mode==='transactions'?'Quantity × price':'Balance after','Amount · ISK'])+
-   '<small>Transfers / donations groups known donation and corporation payment categories; it does not prove the destination is another wallet division. History is limited to imported snapshots.</small>';
+  const d=await api('/corporation/wallet');
+  return pageStart('Corporation Wallet','Division balances, cash flow and realised FIFO trading profit.',d)+walletController.render(d);
  }
  async function contracts(){
   const d=await api('/corporation/contracts?view='+contractView),pilots=[{name:'Corporation',data:d,updated:d.updated,error:d.error}],filters={...contractPreferences(f),direction:'',availability:''};
@@ -310,5 +302,6 @@ export function corporationWorkspace({api,intro,context,refresh,toast}){
    if(b.dataset.cwRemoveJob!==undefined){batch.splice(Number(b.dataset.cwRemoveJob),1);planResult=null;await refresh();}
   }catch(error){b.disabled=false;toast(error.message);}
  });
+ const walletController=corporationWalletController({context,refresh,toast});
  return {render,navigated:next=>{if(next!=='corp-contracts')contractView='corporation';},handles:next=>corpPages.includes(next)};
 }

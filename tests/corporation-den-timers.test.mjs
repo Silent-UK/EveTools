@@ -9,7 +9,7 @@ test('Tools and Discord share verified corporation Den timers without Discord ac
  const db=new DatabaseSync(':memory:');
  try{
   const now=Date.parse('2026-11-21T14:30:00Z');
-  db.exec(`CREATE TABLE users(id INTEGER PRIMARY KEY,main_id INTEGER,admin INTEGER);
+  db.exec(`CREATE TABLE notification_dismissals(user_id INTEGER,event_key TEXT,dismissed INTEGER); CREATE TABLE users(id INTEGER PRIMARY KEY,main_id INTEGER,admin INTEGER);
    CREATE TABLE characters(id INTEGER PRIMARY KEY,user_id INTEGER,name TEXT);
    CREATE TABLE snapshots(character_id INTEGER,kind TEXT,data TEXT,updated INTEGER);
    CREATE TABLE den_notification_checks(character_id INTEGER,checked INTEGER);

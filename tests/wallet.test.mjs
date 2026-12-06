@@ -59,3 +59,10 @@ test('duplicate wallet IDs do not bypass malformed data validation',async()=>{
  const eve={request:async path=>path.includes('journal')?{pages:1,data:[]}:{data:[trade,{...trade,quantity:-1}]}};
  await assert.rejects(collectWalletHistory(c,eve,cat),/Invalid wallet transaction/);
 });
+
+test('wallet enriches transaction locations and item categories with bounded, retryable lookups',async()=>{
+ const calls=[];let fail=false;const eve={request:async(path)=>{calls.push(path);if(path.includes('journal'))return {pages:1,data:[]};if(path.includes('from_id'))return {data:[]};if(path.includes('transactions'))return {data:[{...trade,location_id:60003760}]};if(path.includes('/universe/stations/')){if(fail)throw Error('503');return {data:{name:'Jita IV - Moon 4',system_id:30000142}};}return {data:[{id:99,name:'Trader'}]};}};
+ const result=await collectWalletHistory(c,eve,{type:()=>({name:'Ore',category_id:25})});assert.equal(result.locations[60003760].name,'Jita IV - Moon 4');assert.equal(result.transactions[0].item_category_id,25);
+ calls.length=0;await collectWalletHistory(c,eve,cat,result);assert(!calls.some(path=>path.includes('/universe/stations/')));
+ fail=true;const noLocation=await collectWalletHistory(c,eve,cat);assert.equal(noLocation.transactions.length,1);assert.equal(noLocation.locations[60003760],undefined);assert(noLocation.location_checks[60003760]);
+});

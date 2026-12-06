@@ -48,13 +48,14 @@ test('corporation contracts serve saved data during one shared slow background r
 test('corporation wallet keeps complete division history on a later partial failure and refuses revoked credentials',()=>corpFixture(async db=>{
  let fail=false,allowed=true;
  const request=async p=>{
+  if(p.includes('/universe/stations/'))return {data:{name:'Jita IV - Moon 4'}};
   if(p.endsWith('/wallets'))return {data:Array.from({length:7},(_,i)=>({division:i+1,balance:i*100}))};
   if(p.endsWith('/divisions'))return {data:{wallet:[{division:1,name:'Main'}]}};
   if(p.includes('/transactions?'))return {data:[]};
-  if(p.endsWith('/transactions'))return {data:[{transaction_id:5,quantity:2,unit_price:10,is_buy:true,date:'2026-10-31',type_id:1,client_id:99}]};throw Error('Unexpected path');
+  if(p.endsWith('/transactions'))return {data:[{transaction_id:5,quantity:2,unit_price:10,is_buy:true,date:'2026-10-31',type_id:1,client_id:99,character_id:100,location_id:60003760}]};throw Error('Unexpected path');
  };
- const service=corpDataService({db,id:668298004,cat:{type:()=>({name:'Ship'})},eve:{request:async()=>({data:[{id:99,name:'Trader'}]})},access:async()=>allowed,request,pages:async p=>{if(fail&&p.includes('/3/'))throw Error('Partial failure');return {data:[{id:1,date:'2026-10-31',amount:100}]};}});
- const first=await service.wallets();assert.equal(first.rows.length,7);assert.equal(first.rows[0].name,'Main');assert.equal(first.rows[0].transactions.length,1);assert.equal(first.names[99],'Trader');
+ const service=corpDataService({db,id:668298004,cat:{type:()=>({name:'Ship',category_id:6})},eve:{request:async()=>({data:[{id:99,name:'Trader'},{id:100,name:'Trading pilot'}]})},access:async()=>allowed,request,pages:async p=>{if(fail&&p.includes('/3/'))throw Error('Partial failure');return {data:[{id:1,date:'2026-10-31',amount:100}]};}});
+ const first=await service.wallets();assert.equal(first.rows.length,7);assert.equal(first.rows[0].name,'Main');assert.equal(first.rows[0].transactions.length,1);assert.equal(first.names[99],'Trader');assert.equal(first.names[100],'Trading pilot');assert.equal(first.corporation_id,668298004);assert.equal(first.locations[60003760].name,'Jita IV - Moon 4');assert.equal(first.rows[0].transactions[0].item_category_id,6);
  fail=true;db.prepare("UPDATE public_cache SET expires=0 WHERE path='/tools/corp-data/wallet'").run();
  const next=await service.wallets();assert.equal(next.updated,first.updated);assert.equal(next.error,'Partial failure');assert.deepEqual(next.rows,first.rows);
  allowed=false;await assert.rejects(()=>service.wallets(),/Reconnect/);

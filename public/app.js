@@ -1,3 +1,4 @@
+import {tradingAnalysis,tradingCSV,tradingItemsCSV,tradingInventoryCSV} from './wallet-trading-model.mjs';
 import {trackUserActivity} from './user-activity.mjs';
 import {dashboardAutoRefresh,replaceDashboardSections} from './dashboard-refresh.mjs';
 import {communityWorkspaceUI} from './community-workspace.mjs';
@@ -1128,7 +1129,7 @@ root.addEventListener("submit", async (e) => {
     return;
   }
   if(e.target.id==='contracts-filter'){e.preventDefault();const next=contractPreferences(Object.fromEntries(new FormData(e.target)));if(next.from&&next.to&&next.from>next.to){toast('The start date must be before the end date.');return;}contractsFilters=next;contractsOffset=0;saveContractsView();await render();return;}
-  if(e.target.id==='wallet-filter'){e.preventDefault();try{const form=new FormData(e.target),next={...walletFilters,...Object.fromEntries(form)},changed=next.mode!==walletFilters.mode;if(changed)next.type='';next.exclude_own=!changed&&next.mode==='journal'?form.has('exclude_own'):walletFilters.exclude_own;next.personal_only=!changed&&next.mode==='transactions'?form.has('personal_only'):walletFilters.personal_only;validateWalletFilters(next);walletFilters=walletPreferences(next);walletOffset=0;saveWalletView();await render();}catch(error){toast(error.message);}return;}
+  if(e.target.id==='wallet-filter'){e.preventDefault();try{const form=new FormData(e.target),next={...walletFilters,...Object.fromEntries(form)},changed=next.mode!==walletFilters.mode;if(changed)next.type='';next.exclude_own=!changed&&next.mode==='journal'?form.has('exclude_own'):walletFilters.exclude_own;next.personal_only=!changed&&['transactions','trading'].includes(next.mode)?form.has('personal_only'):walletFilters.personal_only;next.pool=next.mode==='trading'?form.has('pool'):walletFilters.pool;if(changed){next.direction='';next.fees_only=false;next.item_category='';}validateWalletFilters(next);walletFilters=walletPreferences(next);walletOffset=0;saveWalletView();await render();}catch(error){toast(error.message);}return;}
   if(e.target.id==='skill-compare-form'){e.preventDefault();const f=new FormData(e.target);compareIds=f.getAll('pilot').map(Number);await render();return;}
   if(e.target.id==='industry-filter'){e.preventDefault();industryFilters=industryPreferences({...Object.fromEntries(new FormData(e.target)),grouped:e.target.elements.grouped.checked});industryOffset=0;saveIndustryView();await render();return;}
   if(e.target.id==='mining-filter'){e.preventDefault();try{const next=miningPreferences({...miningFilters,...Object.fromEntries(new FormData(e.target))});miningBounds(next);miningFilters=next;miningOffset=0;saveMiningView();await render();}catch(error){toast(error.message);}return;}
@@ -1412,9 +1413,10 @@ root.addEventListener('change',async e=>{if(['compare-show-alts','compare-base']
 
 root.addEventListener('change',async e=>{if(e.target.id==='document-tag-filter'){documentFilters[e.target.dataset.kind]=e.target.value;await render();}});
 
-let walletLP=false,walletPilot='',walletOffset=0,walletFilters=walletPreferences(),walletScope='',walletLedgerPilots=[];
+let walletLP=false,walletPilot='',walletOffset=0,walletFilters=walletPreferences(),walletScope='',walletLedgerPilots=[],walletSavedPresets=[];
 function saveWalletView(){try{localStorage.setItem(walletScope,JSON.stringify({...walletFilters,pilot:walletPilot,lp:walletLP,alts:pageAlts.wallet}));}catch{}}
-function loadWalletView(){const scope='tools-wallet:'+me.main_id+':'+(me.inspect?.name||'self');if(scope===walletScope)return;walletScope=scope;try{walletFilters=walletPreferences(JSON.parse(localStorage.getItem(scope)||'{}'));validateWalletFilters(walletFilters);}catch{walletFilters=walletPreferences();}walletLP=walletFilters.lp;walletPilot=walletFilters.pilot;pageAlts.wallet=walletFilters.alts;}
+function loadWalletView(){const scope='tools-wallet:'+me.main_id+':'+(me.inspect?.name||'self');if(scope===walletScope)return;walletScope=scope;try{walletFilters=walletPreferences(JSON.parse(localStorage.getItem(scope)||'{}'));validateWalletFilters(walletFilters);}catch{walletFilters=walletPreferences();}walletLP=walletFilters.lp;walletPilot=walletFilters.pilot;pageAlts.wallet=walletFilters.alts;try{const saved=JSON.parse(localStorage.getItem(scope+':presets')||'[]');walletSavedPresets=Array.isArray(saved)?saved.filter(p=>p&&typeof p.name==='string'&&p.name.length<=60&&p.filters).slice(0,12).map(p=>({name:p.name,filters:walletPreferences(p.filters)})):[];}catch{walletSavedPresets=[];}}
+function walletPresetBar(){return `<section class="panel compact wallet-preset-bar"><div class="toolbar"><span>Views</span>${[['journal','Journal'],['transactions','Transactions'],['trading','Trading profit · FIFO']].map(([id,name])=>`<button data-wallet-mode="${id}" aria-pressed="${walletFilters.mode===id}">${name}</button>`).join('')}<span>Presets</span><button data-wallet-preset="fees">Fees</button><button data-wallet-preset="transfers">Transfers</button><button data-wallet-action="save-preset">Save current filters</button>${walletSavedPresets.map((p,i)=>`<span class="wallet-saved-preset"><button data-wallet-saved="${i}">${esc(p.name)}</button><button data-wallet-remove="${i}" aria-label="Delete saved preset ${esc(p.name)}">×</button></span>`).join('')}</div></section>`;}
 async function walletPage(){
  loadWalletView();if(walletPilot&&!chars.some(c=>String(c.id)===walletPilot))walletPilot='';
  const lp=walletLP,pilotId=walletPilot;
@@ -1423,7 +1425,7 @@ async function walletPage(){
  const visible=visibleCharacters(chars);if(pilotId&&!visible.some(c=>String(c.id)===pilotId))visible.push(chars.find(c=>String(c.id)===pilotId));
  const pilots=pilotId?rows.filter(c=>String(c.id)===pilotId):rows,balanceChars=pilotId?chars.filter(c=>String(c.id)===pilotId):chars;
  walletLedgerPilots=pilots;saveWalletView();
- return intro('Wallet',lp?'Loyalty point balances by pilot and corporation.':'Balances and recorded ISK movements for your linked characters.',`<label class="unassigned-toggle"><input id="wallet-lp-toggle" type="checkbox" role="switch" ${lp?'checked':''}> LP Wallet</label><button data-action="sync">↻ Sync wallets</button>`)+`<section class="panel compact wallet-summary"><strong class="wallet-selection-label">${pilotId?esc(chars.find(c=>String(c.id)===pilotId)?.name):'All linked characters'}</strong><label>Pilot<select id="wallet-pilot"><option value="">All characters · including alts</option>${visible.map(c=>`<option value="${c.id}" ${String(c.id)===pilotId?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label>${altFilter()}</section>`+(lp?loyaltyView(pilots):personalWalletView(pilots,chars,walletFilters,walletOffset,balanceChars));
+ return intro('Wallet',lp?'Loyalty point balances by pilot and corporation.':'Balances and recorded ISK movements for your linked characters.',`<label class="unassigned-toggle"><input id="wallet-lp-toggle" type="checkbox" role="switch" ${lp?'checked':''}> LP Wallet</label><button data-action="sync">↻ Sync wallets</button>`)+`<section class="panel compact wallet-summary"><strong class="wallet-selection-label">${pilotId?esc(chars.find(c=>String(c.id)===pilotId)?.name):'All linked characters'}</strong><label>Pilot<select id="wallet-pilot"><option value="">All characters · including alts</option>${visible.map(c=>`<option value="${c.id}" ${String(c.id)===pilotId?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label>${altFilter()}</section>`+(lp?loyaltyView(pilots):walletPresetBar()+personalWalletView(pilots,chars,walletFilters,walletOffset,balanceChars));
 }
 root.addEventListener('change',async event=>{
  if(event.target.id==='wallet-lp-toggle'){walletLP=event.target.checked;walletOffset=0;saveWalletView();await render();return;}
@@ -1431,9 +1433,26 @@ root.addEventListener('change',async event=>{
  if(event.target.form?.id==='wallet-filter'&&event.target.name==='days'){const custom=event.target.value==='custom';event.target.form.querySelectorAll('[data-wallet-custom]').forEach(label=>{label.hidden=!custom;label.querySelector('input').disabled=!custom;label.querySelector('input').required=custom;});}
 });
 root.addEventListener('click',async event=>{
- const action=event.target.closest('[data-wallet-action]')?.dataset.walletAction;if(!action||page!=='wallet')return;
+ if(page!=='wallet')return;
+ const target=event.target.closest('[data-wallet-mode],[data-wallet-preset],[data-wallet-saved],[data-wallet-remove],[data-wallet-category],[data-wallet-item],[data-wallet-trade-item],[data-wallet-select-pilot],[data-wallet-day],[data-wallet-item-category]');
+ if(target){const d=target.dataset;
+  if(d.walletItemCategory)walletFilters=walletPreferences({...walletFilters,mode:'transactions',type:'buy',q:'',direction:'',fees_only:false,item_category:d.walletItemCategory});
+  if(d.walletDay)walletFilters=walletPreferences({...walletFilters,days:'custom',from:d.walletDay,to:d.walletDay});
+  if(d.walletMode){walletFilters=walletPreferences({...walletFilters,mode:d.walletMode,type:'',direction:'',fees_only:false,item_category:''});}
+  if(d.walletPreset){walletFilters=walletPreferences({...walletFilters,mode:'journal',type:d.walletPreset==='transfers'?'player_donation':'',q:'',direction:'',fees_only:d.walletPreset==='fees',exclude_own:d.walletPreset!=='transfers'});}
+  if(d.walletSaved!==undefined){const saved=walletSavedPresets[Number(d.walletSaved)];if(!saved)return;try{validateWalletFilters(saved.filters);}catch(error){toast(error.message);return;}walletFilters=walletPreferences(saved.filters);walletPilot=chars.some(c=>String(c.id)===walletFilters.pilot)?walletFilters.pilot:'';pageAlts.wallet=walletFilters.alts;}
+  if(d.walletRemove!==undefined){walletSavedPresets.splice(Number(d.walletRemove),1);try{localStorage.setItem(walletScope+':presets',JSON.stringify(walletSavedPresets));}catch{toast('Could not save presets in this browser.');}}
+  if(d.walletCategory!==undefined)walletFilters=walletPreferences({...walletFilters,mode:d.walletCategoryMode||'journal',type:d.walletCategory,q:'',direction:'',fees_only:false});
+  if(d.walletItem!==undefined)walletFilters=walletPreferences({...walletFilters,mode:'transactions',type:'buy',q:d.walletItem,direction:'',fees_only:false,item_category:''});
+  if(d.walletTradeItem!==undefined)walletFilters=walletPreferences({...walletFilters,mode:'trading',q:d.walletTradeItem});
+  if(d.walletSelectPilot)walletPilot=d.walletSelectPilot;
+  walletOffset=0;saveWalletView();await render();return;
+ }
+ const action=event.target.closest('[data-wallet-action]')?.dataset.walletAction;if(!action)return;
+ if(action==='save-preset'){const name=prompt('Name for these wallet filters:')?.trim().slice(0,60);if(!name)return;walletSavedPresets=walletSavedPresets.filter(p=>p.name!==name);walletSavedPresets.push({name,filters:walletPreferences({...walletFilters,pilot:walletPilot,alts:pageAlts.wallet})});walletSavedPresets=walletSavedPresets.slice(-12);try{localStorage.setItem(walletScope+':presets',JSON.stringify(walletSavedPresets));}catch{toast('Could not save presets in this browser.');}await render();return;}
+
  if(action==='clear'){walletFilters=walletPreferences({mode:walletFilters.mode});walletOffset=0;saveWalletView();await render();}
- if(action==='export'){if(document.querySelector('#content')?.getAttribute('aria-busy')==='true')return;const rows=walletAnalysis(walletLedgerPilots,chars,walletFilters).rows,url=URL.createObjectURL(new Blob([walletCSV(rows,walletFilters)],{type:'text/csv;charset=utf-8'})),link=document.createElement('a');link.href=url;link.download='tools-wallet-'+(walletPilot||'all')+'-'+walletFilters.mode+'.csv';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+ if(['export','export-items','export-inventory'].includes(action)){if(document.querySelector('#content')?.getAttribute('aria-busy')==='true')return;const analysis=walletFilters.mode==='trading'?tradingAnalysis(walletLedgerPilots,chars,walletFilters):null,csv=analysis?(action==='export-items'?tradingItemsCSV(analysis.items):action==='export-inventory'?tradingInventoryCSV(analysis.inventory):tradingCSV(analysis.rows)):walletCSV(walletAnalysis(walletLedgerPilots,chars,walletFilters).rows,walletFilters),url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})),link=document.createElement('a');link.href=url;link.download='tools-wallet-'+(walletPilot||'all')+'-'+walletFilters.mode+'-'+action+'.csv';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 });
 
 let contractsPilot='',contractsOffset=0,contractsFilters=contractPreferences(),contractsScope='',contractsPilots=[];
