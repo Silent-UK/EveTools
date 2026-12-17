@@ -1,3 +1,9 @@
+# EveTools - Unreleased
+
+- Wealth: new personal page with net asset value across linked pilots, valued at Jita 4-4 buy prices from saved snapshots. Shows the breakdown (wallets, items, ships and fits, sell orders, buy-order escrow, contracts, production in progress), an hourly/daily history graph (total or by component, refreshed in the background), per-character totals, top holdings, places and unpriced items. Blueprints, PLEX and injectors are excluded, thin stacks are capped at 10% of 30-day Forge volume, and implants are shown beside the total. Overview shows the headline as a Net Asset Value card. See [Wealth](WEALTH.md).
+
+No new EVE scopes are required. The page can be hidden from Settings.
+
 # EveTools v1.0.3 - Expanded update (6 December 2026)
 
 - Personal and Corporation Wallet: FIFO trading profit, fees, estimated stock and age, cash-flow charts, spending breakdowns, character/division comparisons, saved filters and CSV exports. Unknown purchase costs remain explicit; division stock stays separate unless pooled.

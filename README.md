@@ -10,7 +10,7 @@ EveTools is a self-hosted EVE Online management platform for pilots and corporat
 
 | Area | Highlights |
 | --- | --- |
-| Pilot management | Linked mains and alts, character overview, skills and training queues, subscriptions/MCT, clones, wallets, contracts, standings and assets |
+| Pilot management | Linked mains and alts, character overview, skills and training queues, subscriptions/MCT, clones, wallets, net asset value, contracts, standings and assets |
 | Industry and fittings | Manufacturing/reaction/science slot availability, jobs and blueprints, skill plans, fitting imports, pilot readiness and fitting calculations |
 | Corporation management | Profiles, joiners/leavers, members and roles, wallets, contracts, projects, assets, industry, structures and expandable fittings |
 | Structures and resources | Fuel/gas monitoring and shopping lists, moon mining, scan imports, production/value estimates, reinforcement and anchoring timers |
@@ -56,6 +56,7 @@ After importing a catalogue into `data/`, run `node scripts/preview.mjs` and ope
 - [Logistics routes, group access and couriers](docs/LOGISTICS.md)
 - [Recruitment](docs/RECRUITMENT.md) · [custom pages](docs/PAGES.md)
 - [Fitting engine and corresponding source](docs/FITTING_WORKSPACE_REVIEW.md)
+- [Wealth and net asset value](docs/WEALTH.md)
 - [Asset safety](docs/ASSET_SAFETY.md) · [ESI diagnostics](docs/ESI_DIAGNOSTICS.md)
 - [Maintenance and contributing](docs/MAINTENANCE.md) · [v1.0.3 release notes](docs/PATCH_NOTES.md)
 
