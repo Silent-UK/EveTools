@@ -5,6 +5,7 @@ export const pageIcons=Object.fromEntries([...[
   ["skills", "▤", "Skills & Queues"],
   ["clones", "◉", "Clones"],
   ["wallet", "◈", "Wallet"],
+  ["wealth", "◈", "Wealth"],
   ["contracts", "▧", "Contracts"],
   ["standings", "◇", "Standings"],
   ["ratting", "◈", "Ratting"],

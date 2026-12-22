@@ -1,4 +1,5 @@
 export const servicePlugins = {
+ wealth:{label:'Wealth',icon:'◈',description:'Net asset value, linked-pilot holdings and valuation history.'},
  timerboard: {label:'Timerboard',icon:'◷',description:'Track friendly, hostile and neutral structure timers.'},
  buyback: {label:'Buyback', icon:'◈', description:'Sell items to the corporation through an agreed quote.', quote:'Buyback offer', complete:'Mark paid', completed:'Paid'},
  logistics: {label:'Logistics', icon:'↗', description:'Calculate courier costs and manage corporation deliveries.', quote:'Hauling fee', complete:'Mark delivered', completed:'Delivered'}

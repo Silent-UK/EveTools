@@ -11,6 +11,7 @@ import { openStore } from "../lib/store.mjs";
 import { catalog } from "../lib/catalog.mjs";
 import { hash,cryptoBox } from "../lib/security.mjs";
 import { createApp } from "../server.mjs";
+import { navStore,saveHistoryPoint,HOURLY_DAYS,FORGE_BOOK_KEY,FORGE_BOOK_TTL } from "../lib/net-asset-value.mjs";
 const dir = mkdtempSync(join(tmpdir(), "tools-preview-")),
   db = openStore(dir),
   cat = catalog("data");
@@ -204,6 +205,16 @@ seedCorp('blueprints-v2',{rows:[{...blueprint,location:'Example Trade Station',r
 seedCorp('standings',{rows:[{from_id:1000035,name:'Caldari Navy',from_type:'npc_corp',standing:4.8},{from_id:500004,name:'Gallente Federation',from_type:'faction',standing:-2}]});
 seedCorp('contracts',{contracts:[{contract_id:1,title:'Doctrine ship delivery',type:'courier',status:'outstanding',issuer_id:1000001,assignee_id:1000002,reward:10000000,collateral:100000000,date_issued:new Date(now-86400000).toISOString(),date_expired:new Date(now+3*86400000).toISOString(),start_location_id:60003760,end_location_id:60003760,observed:now}],names:{1000001:'Example Main',1000002:'Example Industrial'},locations:{60003760:'Example Station'}});
 seedCorp('market',{active:[{order_id:1,type_id:34,name:'Tritanium',is_buy_order:true,volume_remain:500000,volume_total:1000000,price:4.5,location_id:60003760,issued:new Date(now-86400000).toISOString(),duration:2,status:'active'}],history:[{order_id:2,type_id:587,name:'Rifter',is_buy_order:false,volume_remain:0,volume_total:10,price:500000,location_id:60003760,issued:new Date(now-7*86400000).toISOString(),status:'fulfilled',state:'expired'}],locations:{60003760:'Example Station'}});
+// Fictional login whitelist and Wealth history so the preview pilot can sign in and the NAV graph has points.
+// History is scaled (k) to sit near the preview's own live valuation, which prices every stub item at 1.5M ISK.
+db.prepare('INSERT OR IGNORE INTO login_whitelist VALUES(?,?)').run(668298004,'Sacred Templars');
+navStore(db);
+for(let i=44*24;i>=1;i--){
+ const at=now-i*3600000,wave=Math.sin(i/90)*0.06+Math.sin(i/9)*0.01,base=1+wave-i/(44*24)*0.08;
+ const k=290,parts={wallets:1.2e9*base*k,assets:0.9e9*base*k,ships_fitted:0.6e9*k,sell_orders:0.35e9*base*k,buy_escrow:0.08e9*k,contracts:0.25e9*k,in_production:0.12e9*k};
+ if(i>HOURLY_DAYS*24&&i%24)continue;
+ saveHistoryPoint(db,1,{total:Object.values(parts).reduce((a,b)=>a+b,0),parts},at);
+}
 const { app,recruitMembership } = createApp({
  overviewNetwork:async url=>new Response(JSON.stringify(url.includes('zkill')?{shipsDestroyed:120,shipsLost:50,iskDestroyed:12000000000,iskLost:3000000000}:url.includes('evewho')?{characters:[]}:{})),
  corpNetwork:async url=>{const p=new URL(url).pathname;return new Response(JSON.stringify(p.endsWith('/members')?[1000001,1000002,1000003,1000011,1000014,1000099]:p.endsWith('/membertracking')?[1000001,1000002,1000003,1000011,1000014,1000099].map((id,i)=>({character_id:id,logon_date:new Date(Date.now()-i*3600000).toISOString(),location_id:124,ship_type_id:587})):[]),{headers:{'content-type':'application/json','cache-control':'max-age=3600'}});},
@@ -215,8 +226,26 @@ const { app,recruitMembership } = createApp({
   base: "http://127.0.0.1:3014",
   key: "ab".repeat(32),
   owner: 1000001,
-  eve: {get:async path=>path.endsWith('/fittings')?[{fitting_id:1,name:'Preview Saved Rifter',description:'Example saved in-game fitting',ship_type_id:587,items:[{type_id:2048,flag:'LoSlot0',quantity:1}]}]:[],publicGet:async path=>path==="/markets/prices"?previewMoonPrices:path.startsWith("/corporations/")?{name:"Sacred Templars",ticker:"STEMP",member_count:6,tax_rate:0.1,date_founded:"2008-01-01T00:00:00Z"}:{},request:async(path,character,method,body)=>{if(path==='/characters/affiliation')return {pages:1,data:body.map(id=>({character_id:id,corporation_id:668298004}))};if(path==='/universe/names')return {data:body.map(id=>({id,name:id===668298004?'Sacred Templars':'Example '+id}))};const type=Number(new URL('https://esi.evetech.net'+path).searchParams.get('type_id'));return {pages:1,expires:Date.now()+3600000,data:[{type_id:type,location_id:60003760,is_buy_order:false,volume_remain:10000,price:type===9848?85000:1500000}]};}},
+  eve: {get:async path=>path.endsWith('/fittings')?[{fitting_id:1,name:'Preview Saved Rifter',description:'Example saved in-game fitting',ship_type_id:587,items:[{type_id:2048,flag:'LoSlot0',quantity:1}]}]:[],publicGet:async path=>path==="/markets/prices"?previewMoonPrices:path.startsWith("/corporations/")?{name:"Sacred Templars",ticker:"STEMP",member_count:6,tax_rate:0.1,date_founded:"2008-01-01T00:00:00Z"}:{},request:async(path,character,method,body)=>{if(path==='/characters/affiliation')return {pages:1,data:body.map(id=>({character_id:id,corporation_id:668298004}))};if(path==='/universe/names')return {data:body.map(id=>({id,name:id===668298004?'Sacred Templars':'Example '+id}))};const type=Number(new URL('https://esi.evetech.net'+path).searchParams.get('type_id'));const sell=type===9848?85000:1500000;return {pages:1,expires:Date.now()+3600000,data:[{type_id:type,location_id:60003760,is_buy_order:false,volume_remain:10000,price:sell},{type_id:type,location_id:60003760,is_buy_order:true,volume_remain:10000,price:sell*0.9}]};}},
 });
+db.prepare("INSERT OR REPLACE INTO service_plugin_settings(plugin,enabled) VALUES('wealth',1)").run();
+// Wealth prices: the preview's Forge order book for every type the sample pilots hold, stored the way the shared pull saves it.
+{const ids=new Set();for(const r of db.prepare("SELECT data FROM snapshots WHERE kind IN ('assets','market','contracts','clones','industry')").all()){let d;try{d=JSON.parse(r.data);}catch{continue;}
+ for(const i of d.items||[])ids.add(i.type_id);for(const o of d.active||[])ids.add(o.type_id);for(const c of d.contracts||[])for(const i of c.items||[])ids.add(i.type_id);
+ for(const i of d.active_implants||[])ids.add(typeof i==='object'?i.id:i);for(const j of d.jobs||[])ids.add(j.product_type_id);}
+ const prices=Object.fromEntries([...ids].filter(Number.isSafeInteger).map(id=>{const sell=id===9848?85000:1500000;return [id,[sell*0.9,sell]];}));
+ db.prepare('INSERT OR REPLACE INTO public_cache VALUES(?,?,?)').run(FORGE_BOOK_KEY,JSON.stringify({updated:Date.now(),pages:1,orders:0,prices}),Date.now()+FORGE_BOOK_TTL);}
+// Wealth corporations: Example Main is Accountant in an alt corporation (wallets and orders come from a saved copy kept fresh
+// for the preview); Example Scout is in a second corporation where none of the pilots can read the wallets.
+navStore(db);
+db.prepare('UPDATE characters SET scopes=? WHERE id=1000001').run(JSON.stringify(['esi-characters.read_corporation_roles.v1','esi-wallet.read_corporation_wallets.v1','esi-markets.read_corporation_orders.v1','esi-assets.read_corporation_assets.v1','esi-contracts.read_corporation_contracts.v1']));
+for(const [id,corporation_id,corporation_name,roles] of [[1000001,98000101,'Example Alt Industries',['Accountant','Director']],[1000002,98000101,'Example Alt Industries',[]],[1000003,98000102,'Example Shared Corporation',[]]])
+ db.prepare('INSERT OR REPLACE INTO snapshots VALUES(?,?,?,?,?,NULL)').run(id,'roles',JSON.stringify({corporation_id,corporation_name,roles}),now,now+3600000);
+db.prepare('INSERT OR REPLACE INTO nav_corp_data VALUES(?,?,?,?)').run(98000101,'wallets',JSON.stringify([{division:1,balance:12.4e9},{division:2,balance:2.1e9}]),now+30*86400000);
+db.prepare('INSERT OR REPLACE INTO nav_corp_data VALUES(?,?,?,?)').run(98000101,'orders',JSON.stringify([{order_id:91,type_id:34,is_buy_order:true,escrow:1.8e9,volume_remain:400000000,price:4.5,location_id:60003760}]),now+30*86400000);
+// Example Main is also Director there: a corporation hangar of Tritanium and an outstanding item exchange plus a courier it hauls.
+db.prepare('INSERT OR REPLACE INTO nav_corp_data VALUES(?,?,?,?)').run(98000101,'assets',JSON.stringify([{item_id:9100,type_id:34,quantity:2000,location_flag:'CorpSAG1',is_singleton:false,root_location_id:60003760}]),now+30*86400000);
+db.prepare('INSERT OR REPLACE INTO nav_corp_data VALUES(?,?,?,?)').run(98000101,'contracts',JSON.stringify({pending:0,contracts:[{contract_id:9201,type:'item_exchange',status:'outstanding',issuer_corporation_id:98000101,for_corporation:true,start_location_id:60003760,items:[{type_id:34,quantity:500,is_included:true}]},{contract_id:9202,type:'courier',status:'in_progress',acceptor_id:98000101,collateral:250000000}]}),now+30*86400000);
 if(process.env.PREVIEW_LOGISTICS==='1'){
  db.prepare("INSERT INTO service_plugin_settings(plugin,enabled) VALUES('logistics',1) ON CONFLICT(plugin) DO UPDATE SET enabled=1").run();
  db.prepare('INSERT INTO logistics_settings VALUES(1,?)').run(JSON.stringify({locations:[{name:'Jita IV - Moon 4 - Caldari Navy Assembly Plant',pickup:true,destination:true},{name:'49-0LI - Example Docking Keepstar',pickup:true,destination:true}],maxVolumes:{nullsec:350000,lowsec:350000,empire:350000},pricePerM3:500,collateralPerM3:2000,pricingMode:'isotopes',routes:[{from:'Jita IV - Moon 4 - Caldari Navy Assembly Plant',to:'49-0LI - Example Docking Keepstar',isotopes:10000,isotopePrice:500},{from:'49-0LI - Example Docking Keepstar',to:'Jita IV - Moon 4 - Caldari Navy Assembly Plant',isotopes:8000,isotopePrice:500}]}));
