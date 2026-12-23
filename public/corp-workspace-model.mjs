@@ -23,6 +23,10 @@ export function runway(s,kind='fuel',now=Date.now()){
  const reportedExpiry=kind==='fuel'&&s.kind==='Structure'?Date.parse(s.fuel_expires):NaN;
  if(Number.isFinite(reportedExpiry))return Math.max(0,(reportedExpiry-now)/DAY);
  const stock=stockAt(s,kind,now),rate=kind==='gas'?s.gas_rate:s.rate;return stock==null||!Number.isFinite(rate)||rate<=0?null:stock/rate/24;}
+export function fuelMeter(s,kind='fuel',now=Date.now()){
+ const stock=stockAt(s,kind,now),days=runway(s,kind,now);
+ return {stock,days,fill:days==null?null:Math.min(30,Math.max(0,days)),tone:days==null?'unknown':days<=7?'critical':days<=14?'warning':'healthy'};
+}
 export function structureReasons(s,now=Date.now()){
  const reasons=[];if(/reinforc/i.test(s.state||''))reasons.push('Reinforced');
  if(s.kind==='Moon Drill'&&s.mining==='offline')reasons.push('Not harvesting');

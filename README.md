@@ -4,21 +4,23 @@
 
 EveTools is a self-hosted EVE Online management platform for pilots and corporations. Connect characters through EVE SSO, bring your corporation's ESI data together, and manage everyday activity, access, logistics and alerts in a compact, theme-aware workspace.
 
-**Version 1.0.3 · Node.js 24+ · SQLite · AGPL-3.0-only**
+**Version 1.2.0 · Node.js 24+ · SQLite · AGPL-3.0-only**
+
+[Download the full ZIP](https://github.com/Silent-UK/EveTools/releases/download/v1.2.0/EveTools-v1.2.0.zip) · [Read the 1.2 highlights](docs/RELEASE-1.2.0.md) · [Install or upgrade](deploy/SETUP.md)
 
 ## What can it do?
 
 | Area | Highlights |
 | --- | --- |
-| Pilot management | Linked mains and alts, character overview, skills and training queues, subscriptions/MCT, clones, wallets, contracts, standings and assets |
+| Pilot management | Linked mains and alts, character overview, skills and training queues, subscriptions/MCT, clones, wallets, net asset value, contracts, standings and assets |
 | Industry and fittings | Manufacturing/reaction/science slot availability, jobs and blueprints, skill plans, fitting imports, pilot readiness and fitting calculations |
 | Corporation management | Profiles, joiners/leavers, members and roles, wallets, contracts, projects, assets, industry, structures and expandable fittings |
-| Structures and resources | Fuel/gas monitoring and shopping lists, moon mining, scan imports, production/value estimates, reinforcement and anchoring timers |
+| Structures and resources | Fuel and gas meters, 60/90-day shopping lists, moon mining, scan imports, production/value estimates, reinforcement and anchoring timers |
 | Dashboard and operations | Announcements, Needs your action, attack/reinforcement alerts, PI and contract notices, Timerboard targets, searchable timers and recurring calendar events |
 | Discord plugin | Account linking, pilot name matching with approval, optional group-role sync, configurable alerts, daily fuel summaries and an updating timerboard |
 | SRP and Buyback plugins | Claim review, approval amounts and rejection reasons, account-wide payout requests, buyback quotes, payments and contract settlement |
 | Logistics plugin | Approved hauler group, directional isotope-only pricing, cargo limits, ESI courier queue and exclusive hauler claim/completion tracking |
-| Community and administration | Approval/rule-based groups, recruitment and inspection tools, page permissions, announcements, configurable identity and an audit log |
+| Community and administration | Delegated group admins, System Health, approval/rule-based groups, recruitment and inspection tools, page permissions, announcements, configurable identity and an audit log |
 
 Pages support compact layouts and mobile use. Features can be enabled as needed; access is controlled on the server. Saved snapshots remain available during temporary API failures, with their status shown.
 
@@ -34,7 +36,7 @@ cd EveTools
 npm ci
 cp .env.example .env
 # Edit .env with YOUR owner/corporation IDs, EVE app and encryption key.
-# Download/import CCP static data as described in deploy/SETUP.md.
+# The public CCP catalogue is bundled. Set DATA_DIR to a writable directory.
 npm run check
 npm test
 npm start
@@ -46,7 +48,7 @@ After sign-in, use **Admin → Installation Setup** to complete identity and rea
 
 ### Try the interface locally
 
-After importing a catalogue into `data/`, run `node scripts/preview.mjs` and open `http://127.0.0.1:3014`. It uses a temporary database with fictional data and bypasses SSO **only in that preview process**. Never run the preview on a public server. `PREVIEW_LOGISTICS=1` adds fictional courier examples. Stop it before starting the real service on the same port.
+After `npm ci`, run `node scripts/preview.mjs` and open `http://127.0.0.1:3014`. It uses a temporary database with fictional data and bypasses SSO **only in that preview process**. Never run the preview on a public server. `PREVIEW_LOGISTICS=1` adds fictional courier examples. Stop it before starting the real service on the same port.
 
 ## Guides
 
@@ -56,8 +58,9 @@ After importing a catalogue into `data/`, run `node scripts/preview.mjs` and ope
 - [Logistics routes, group access and couriers](docs/LOGISTICS.md)
 - [Recruitment](docs/RECRUITMENT.md) · [custom pages](docs/PAGES.md)
 - [Fitting engine and corresponding source](docs/FITTING_WORKSPACE_REVIEW.md)
+- [Wealth and net asset value](docs/WEALTH.md)
 - [Asset safety](docs/ASSET_SAFETY.md) · [ESI diagnostics](docs/ESI_DIAGNOSTICS.md)
-- [Maintenance and contributing](docs/MAINTENANCE.md) · [v1.0.3 release notes](docs/PATCH_NOTES.md)
+- [Maintenance and contributing](docs/MAINTENANCE.md) · [v1.2.0 release notes](docs/PATCH_NOTES.md)
 
 ## Data and API expectations
 

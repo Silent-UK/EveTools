@@ -7,7 +7,7 @@ function fixture(){const db=new DatabaseSync(':memory:');db.exec(`CREATE TABLE p
  CREATE TABLE characters(id INTEGER PRIMARY KEY,user_id INTEGER,owner_hash TEXT,name TEXT,scopes TEXT,reconnect INTEGER DEFAULT 0);
  CREATE TABLE login_membership_checks(character_id INTEGER,corporation_id INTEGER);CREATE TABLE snapshots(character_id INTEGER,kind TEXT,data TEXT,updated INTEGER);
  CREATE TABLE den_notification_checks(character_id INTEGER PRIMARY KEY,next_due INTEGER,checked INTEGER);CREATE TABLE esi_cache(character_id INTEGER,path TEXT,data TEXT,expires INTEGER);
- CREATE TABLE page_preferences(user_id INTEGER,data TEXT);CREATE TABLE jobs(status TEXT);CREATE TABLE discord_accounts(user_id INTEGER,discord_id TEXT);
+ CREATE TABLE page_preferences(user_id INTEGER,data TEXT);CREATE TABLE jobs(status TEXT);CREATE TABLE sync_errors(character_id INTEGER,kind TEXT,message TEXT,PRIMARY KEY(character_id,kind));CREATE TABLE discord_accounts(user_id INTEGER,discord_id TEXT);
  INSERT INTO users VALUES(1,11,0),(2,22,0);INSERT INTO characters VALUES(11,1,'owned','Den Pilot','["esi-characters.read_notifications.v1"]',0);
  INSERT INTO login_membership_checks VALUES(11,100),(22,999);`);return db;}
 const killed=(id,typeId=81826,at=now)=>({type:'StructureDestroyed',timestamp:new Date(at).toISOString(),text:`structureID: &id001 ${id}\nstructureTypeID: ${typeId}\nsolarsystemID: 30002458\nownerCorpLinkData:\n- showinfo\n- 2\n- 100`});

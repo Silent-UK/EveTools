@@ -1,0 +1,9 @@
+[Unit]
+Description=Back up and verify EveTools SQLite
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/evetools-backup
+UMask=0077
+PrivateTmp=true
+ProtectHome=true
+TimeoutStartSec=30min

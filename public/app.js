@@ -6,8 +6,8 @@ import {piPlanetTypeId} from './pi-view.mjs';
 import {projectsView} from './corp-projects-view.mjs';
 import {homeView,homeSections,homeHasCorporation,exitCountdown} from './home-view.mjs';
 import {operationCalendarUI} from './operation-calendar-view.mjs';
-import {csv as corpCSV} from './corp-workspace-model.mjs';
-import {corporationWorkspace} from './corp-workspace.mjs';
+import {corpPages,csv as corpCSV} from './corp-workspace-model.mjs';
+
 import {denReinforcementView} from './den-reinforcement-view.mjs';
 import {assetSafetyView} from './asset-safety-view.mjs';
 import {moonIncomeView} from './moon-income-view.mjs';
@@ -24,26 +24,27 @@ import {myCharacterPreferences,myCharacterDetail} from './my-character-view.mjs'
 import {overviewPreferences,overviewRefresh,overviewIssues,overviewMatches,overviewTotals,overviewGroups,OVERVIEW_FILTERS,OVERVIEW_SORTS} from './overview-model.mjs';
 import {adminNav,FONT_SIZES} from './settings-options.mjs';
 import {createApiClient} from './api-client.mjs';
-import {pilotAssetSearchUI} from './pilot-asset-search-view.mjs';
+
 import {sitePagesUI} from './site-pages-view.mjs';
 import {pageNavigation} from './site-pages-model.mjs';
 import {filterUsers,userRole} from './users-model.mjs';
-import {servicePluginsUI} from './service-plugins-view.mjs';
+
 import {servicePlugins} from './service-plugin-options.mjs';
-import {shipReplacementUI} from './ship-replacement-view.mjs';
-import {discordUI} from './discord-view.mjs';
-import {recruitmentUI} from './recruitment-view.mjs';
+
+
+
 import {industryPreferences,industryRows,industrySummary,industrySlotSummary,industryCSV} from './industry-dashboard-model.mjs';
 import {industryDashboardView} from './industry-dashboard-view.mjs';
 import {eveClock} from './eve-clock.mjs';
 let eveStatus={state:'issues',message:'Checking EVE server status'};
 import {accountEsiStatus} from './admin-esi-status.mjs';
-import {fittingWorkbenchUI} from './fitting-workbench.mjs';
+
 import {expansionUI} from './expansion-view.mjs';
-import {managementUI} from './management-view.mjs';
+
 import {contractsView,contractRows} from './contracts-view.mjs';
 import {contractPreferences,contractsCSV} from './contracts-model.mjs';
 import {personalWalletView} from './personal-wallet-view.mjs';
+import {netAssetValueUI,overviewNavCard} from './net-asset-value-view.mjs';
 import {walletPreferences,validateWalletFilters,walletAnalysis,walletCSV} from './personal-wallet-model.mjs';
 import {loyaltyView} from './loyalty-view.mjs';
 import {featureUI,materialPlanner,fatigueView} from './feature-view.mjs';
@@ -157,15 +158,25 @@ function canMoveCharacter(c,direction) {
  const target=siblings[siblings.indexOf(c)+direction];return !!target&&!target.main;
 }
 function groupControl(c) {return `<select data-group-char="${c.id}" aria-label="Main or alt group for ${esc(c.name)}" ${c.main?'disabled':''}><option value="${c.id}" ${c.parent_id===c.id?'selected':''}>Main</option>${chars.filter(m=>m.parent_id===m.id&&m.id!==c.id).map(m=>`<option value="${m.id}" ${c.parent_id===m.id?'selected':''}>Alt of ${esc(m.name)}</option>`).join('')}</select>`;}
-const discord=discordUI({api,esc,intro,date,toast,context:()=>({me,chars}),refresh:()=>render()});
+// Import each optional workspace once, including its event listeners.
+function deferred(load,handles){
+ let instance,pending;
+ const get=()=>pending??=load().then(ui=>instance=ui).catch(error=>{pending=null;throw error});
+ return {handles,navigated:p=>instance?.navigated?.(p),canLeave:()=>instance?.canLeave()??true,
+  async render(p){return handles(p)?(await get()).render(p):null},
+  async focus(...args){return (await get()).focus(...args)},
+  async selectDocument(id){return (await get()).selectDocument(id)}};
+}
+const discord=deferred(async()=> (await import('./discord-view.mjs')).discordUI({api,esc,intro,date,toast,context:()=>({me,chars}),refresh:()=>render()}),p=>['admin-discord', 'settings'].includes(p));
 const pluginUI={api,esc,intro,date,num,toast,account:()=>me,refresh:async reload=>{if(reload){me=await api('/me');renderedPage=null;}await render();}};
-const srp=shipReplacementUI(pluginUI), services=servicePluginsUI(pluginUI);
+const srp=deferred(async()=> (await import('./ship-replacement-view.mjs')).shipReplacementUI(pluginUI),p=>['admin-plugins', 'srp'].includes(p));
+const services=deferred(async()=> (await import('./service-plugins-view.mjs')).servicePluginsUI(pluginUI),p=>['admin-plugins', 'logistics', 'buyback', 'timerboard'].includes(p));
 const calendar=operationCalendarUI({api,intro,toast});
 const homeMonth=operationCalendarUI({api,intro,toast,embedded:true,preferenceKey:()=> 'tools-home-event-type:'+me.main_id+':'+(me.inspect?.main_id||'self'),onSaved:()=>page==='home'?render():undefined});
-const corpWorkspace=corporationWorkspace({api,intro,context:()=>({me,chars,page}),refresh:()=>render(),toast});
-const management=managementUI({refreshAlerts:async()=>{siteNotifications=await api('/notifications');refreshNotificationMenu();},setTheme:saveTheme,api,esc,intro,table,num,date,empty,context:()=>({me,chars}),toast,refresh:async reload=>{if(reload){me=await api('/me');renderedPage=null;}await render();}});
+const corpWorkspace=deferred(async()=> (await import('./corp-workspace.mjs')).corporationWorkspace({api,intro,context:()=>({me,chars,page}),refresh:()=>render(),toast}),p=>corpPages.includes(p));
+const management=deferred(async()=> (await import('./management-view.mjs')).managementUI({refreshAlerts:async()=>{siteNotifications=await api('/notifications');refreshNotificationMenu();},setTheme:saveTheme,api,esc,intro,table,num,date,empty,context:()=>({me,chars}),toast,refresh:async reload=>{if(reload){me=await api('/me');renderedPage=null;}await render();}}),p=>['settings', 'ratting', 'groups', 'admin-group-management', 'group-management', 'admin-groups', 'admin-links', 'inspect-mail', 'inspect-contacts', 'corp-members', 'corp-overview'].includes(p));
 const features=featureUI({api,intro,context:()=>({me,chars}),refresh:()=>render(),toast});
-const fittingWorkbench=fittingWorkbenchUI({api,esc,intro,context:()=>({me,chars}),toast});
+const fittingWorkbench=deferred(async()=> (await import('./fitting-workbench.mjs')).fittingWorkbenchUI({api,esc,intro,context:()=>({me,chars}),toast}),p=>['fitting-workbench'].includes(p));
 const expansion=expansionUI({api,esc,intro,table,num,date,empty,context:()=>({me,chars}),toast,refresh:()=>render()});
 const corpNav=[['corp-overview','◈','Overview'],['admin-announcements','▤','Announcements'],['corp-members','♙','Memberlist'],['corp-pilots','♙','Roles and Access'],['corp-wallet','◈','Wallet'],['corp-contracts','▧','Contracts'],['corp-projects','◇','Projects'],['corp-assets','▦','Corp Assets'],['corp-search-pilots','⌕','Search Pilots'],['corp-standings','◇','Standings'],['corp-market','◈','Market'],['corp-industry','⚒','Industry'],['corp-blueprints','▤','Blueprints'],['corp-structures','▥','Structures'],['corp-moons','☾','Moon Mining'],['corp-surveys','☷','Moon Surveys']];
 function navigationButton([id,icon,name]){return `<button data-nav="${id}" class="${page===id?'active':''}"><span>${icon}</span>${name}</button>`;}
@@ -175,6 +186,7 @@ const nav = [
   ["skills", "▤", "Skills & Queues"],
   ["clones", "◉", "Clones"],
   ["wallet", "◈", "Wallet"],
+  ["wealth", "◈", "Wealth"],
   ["contracts", "▧", "Contracts"],
   ["standings", "◇", "Standings"],
   ["ratting", "◈", "Ratting"],
@@ -191,12 +203,13 @@ const nav = [
 let siteBrand={siteName:'EveTools',corporationId:0};
 trackUserActivity(api,()=>!!me&&!me.inspect&&!document.hidden);
 const communityAdmin=communityWorkspaceUI({api,intro,toast,context:()=>({me}),refresh:async reload=>{if(reload){me=await api('/me');renderedPage=null;}await render();}});
-const recruitment=recruitmentUI({api,esc,intro,table,num,date,context:()=>({me,chars}),refresh:render,toast});
-const pilotAssetSearch=pilotAssetSearchUI({api,esc,intro,num,date,toast,refresh:render});
+const recruitment=deferred(async()=> (await import('./recruitment-view.mjs')).recruitmentUI({api,esc,intro,table,num,date,context:()=>({me,chars}),refresh:render,toast}),p=>['recruit-application', 'recruitment', 'admin-recruitment', 'inspect-pilot-check', 'inspect-pilot-combat'].includes(p));
+const pilotAssetSearch=deferred(async()=> (await import('./pilot-asset-search-view.mjs')).pilotAssetSearchUI({api,esc,intro,num,date,toast,refresh:render}),p=>['corp-search-pilots'].includes(p));
+const wealth=netAssetValueUI({api,esc,intro,table,num,date,empty,context:()=>({me,chars,page}),refresh:()=>render(),toast});
 const sitePages=sitePagesUI({api,esc,intro,date,toast,context:()=>({me,chars}),refresh:async reload=>{if(reload){me=await api('/me');renderedPage=null;}await render();}});
 const customNavigation=(section,base=[])=>pageNavigation(section,base,(me.pages||[]).filter(p=>me.preferences?.['page-'+p.id]!==false)).map(navigationButton).join('');
 const isKnownPage=id=>knownPages.includes(id)||(me?.pages||[]).some(p=>'page-'+p.id===id);
-const knownPages=['admin-installation','admin-announcements','admin-audit','admin-removals',"corp-calendar","home","compare","pi-market",...nav.map(n=>n[0]),...corpNav.map(n=>n[0]),"settings","groups","fitting-workbench","fitting-import","corp-fitting-import","admin-groups","admin-group-management","admin-links","admin-pages","inspect-mail","inspect-contacts","admin-users","admin-esi","admin-corp","admin-whitelist","recruitment","recruit-application","admin-recruitment","admin-plugins","admin-discord","srp",...Object.keys(servicePlugins),"inspect-pilot-check","inspect-pilot-combat"];
+const knownPages=['admin-health','admin-installation','admin-announcements','admin-audit','admin-removals',"corp-calendar","home","compare","pi-market",...nav.map(n=>n[0]),...corpNav.map(n=>n[0]),"settings","groups","group-management","fitting-workbench","fitting-import","corp-fitting-import","admin-groups","admin-group-management","admin-links","admin-pages","inspect-mail","inspect-contacts","admin-users","admin-esi","admin-corp","admin-whitelist","recruitment","recruit-application","admin-recruitment","admin-plugins","admin-discord","srp",...Object.keys(servicePlugins),"inspect-pilot-check","inspect-pilot-combat"];
 window.addEventListener("hashchange",()=>{const requested=location.hash.slice(1);if(me&&isKnownPage(requested)){if(page==='fitting-workbench'&&requested!==page&&!fittingWorkbench.canLeave()){history.replaceState(null,'','#'+page);return;}page=requested;render();}});
 function sidebarSection(){
  const custom=(me?.pages||[]).find(p=>'page-'+p.id===page);if(custom)return custom.section;
@@ -204,7 +217,7 @@ function sidebarSection(){
  if(page.startsWith('admin-'))return 'admin';
  if(page.startsWith('corp-'))return 'corporation';
  if(page.startsWith('inspect-'))return 'inspect';
- if(['groups','settings','recruitment','recruit-application'].includes(page))return 'management';
+ if(['groups','group-management','settings','recruitment','recruit-application'].includes(page))return 'management';
  return 'personal';
 }
 const sidebarStates=new Map();
@@ -230,7 +243,7 @@ root.addEventListener('click',async event=>{const button=event.target.closest('[
 function refreshNotificationMenu(){const slot=document.querySelector('#notification-slot');if(!slot)return;const open=slot.querySelector('details')?.open;slot.innerHTML=notificationMenu();if(open&&slot.querySelector('details'))slot.querySelector('details').open=true;}
 function shell() {
   rememberSidebar();
-  root.innerHTML = `<div class="shell"><aside><div class="brand"><img src="https://images.evetech.net/corporations/${Number(me.installation?.corporationId||siteBrand.corporationId)}/logo?size=128" alt=""><div>${esc(me.installation?.siteName||siteBrand.siteName)}<small class="brand-version">v1.0.3</small></div></div><div class="mobile-navigation"><details><summary>Menu</summary></details><nav aria-label="Quick navigation">${(!me.recruit&&!me.inspect?.recruitment_only?[['home','⌂','Dashboard'],...(me.service_plugins?.timerboard?[['timerboard','◷','Timerboard']]:[]),...((me.corporate_pages?.includes('corp-calendar')||me.service_plugins?.timerboard)&&me.preferences?.['corp-calendar']!==false?[['corp-calendar','▦','Calendar']]:[])]:[['overview','◇','Overview']]).map(navigationButton).join('')}</nav></div><div>${!me.recruit&&!me.inspect?.recruitment_only?`<nav class="home-nav">${navigationButton(['home','⌂','Dashboard'])}</nav>`: ''}<details class="personal-nav sidebar-section" data-sidebar="personal" ${sidebarOpen('personal')?'open':''}><summary>My Characters</summary><nav>${customNavigation('personal',nav.filter(([id])=>me.recruit?['overview','characters'].includes(id):me.preferences?.[id]!==false&&(!me.inspect?.recruitment_only||!['plans','fittings','pi'].includes(id))))}</nav></details>${!me.recruit&&!me.inspect?.recruitment_only&&me.preferences?.['links-section']!==false&&me.links?.length?`<details class="links-nav sidebar-section" data-sidebar="links" ${sidebarOpen('links')?'open':''}><summary>Links</summary><nav>${(me.links||[]).map(l=>`<a class="external-nav" href="${esc(l.slug?'/'+l.slug:l.url)}" title="${esc(l.description)}" target="_blank" rel="noopener noreferrer"><span>↗</span>${esc(l.name)}</a>`).join('')}</nav></details>`:''}${(me.pages||[]).some(p=>p.section==='pages'&&me.preferences?.['page-'+p.id]!==false)?`<details class="pages-nav sidebar-section" data-sidebar="pages" ${sidebarOpen('pages')?'open':''}><summary>Pages</summary><nav>${customNavigation('pages')}</nav></details>`:''}<details class="management-nav sidebar-section" data-sidebar="management" ${sidebarOpen('management')?'open':''}><summary>Management</summary><nav>${customNavigation('management',managementNavigation(me))}</nav></details>${me.inspect?`<details class="inspect-nav sidebar-section" data-sidebar="inspect" ${sidebarOpen('inspect')?'open':''}><summary>Inspect Only</summary><nav>${[['inspect-pilot-check','✓','Pilot Check'],['inspect-pilot-combat','⚔','Pilot Combat'],['inspect-mail','✉','Mail'],['inspect-contacts','♙','Contacts']].map(navigationButton).join('')}</nav></details>`:''}${(me.corporation||(me.pages||[]).some(p=>p.section==='corporation'))?`<details class="corp-nav sidebar-section" data-sidebar="corporation" ${sidebarOpen('corporation')?'open':''}><summary>Corporation Management</summary><nav>${customNavigation('corporation',corpNav.filter(([id])=>(id==='admin-announcements'?me.admin&&!me.inspect:me.corporate_pages?.includes(id))&&me.preferences?.[id]!==false))}</nav></details>`:''}</div>${me.admin ? `<details class="admin-nav sidebar-section" data-sidebar="admin" ${sidebarOpen('admin')?'open':''}><summary>Admin</summary><nav>${adminNav.filter(([id])=>id==='admin-users'||me.preferences?.[id]!==false).map(([id,icon,name])=>`<button data-nav="${id}" class="${page===id?"active":""}"><span>${icon}</span>${name}</button>`).join("")}</nav></details>`:""}<div class="account"><div class="account-person"><img class="portrait" src="https://images.evetech.net/characters/${Number(me.main_id)}/portrait?size=64" alt="${esc(me.name)}"><strong>${esc(me.name)}</strong></div><div class="account-controls"><time class="eve-clock" title="EVE Time · UTC">${eveStatusLabel()} <span data-eve-clock>${eveClock().slice(4)}</span></time></div></div></aside><main>${me.inspect?`<div class="inspect-banner"><strong>Inspecting ${esc(me.inspect.name)} · Read-only</strong><button data-action="exit-inspect">Exit Inspect</button></div>`:''}<header class="topbar"><div class="page-heading"></div><div class="actions"><button data-action="update-view" hidden>New data available · Update view</button>${(page === "overview" || page === "pi") ? '<button data-action="sync">↻ Refresh all characters</button>' : ""}<span id="notification-slot">${notificationMenu()}</span><span id="page-sync-slot"></span>${page==="overview"?'<button class="primary" data-action="add-character">+ Add character</button>':""}</div></header><div id="content"></div><footer class="footer">EVE Online data provided by CCP Games. Not affiliated with CCP. Cached snapshots · all times UTC.</footer></main></div>`;
+  root.innerHTML = `<div class="shell"><aside><div class="brand"><img src="https://images.evetech.net/corporations/${Number(me.installation?.corporationId||siteBrand.corporationId)}/logo?size=128" alt=""><div>${esc(me.installation?.siteName||siteBrand.siteName)}<small class="brand-version">v1.2.0</small></div></div><div class="mobile-navigation"><details><summary>Menu</summary></details><nav aria-label="Quick navigation">${(!me.recruit&&!me.inspect?.recruitment_only?[['home','⌂','Dashboard'],...(me.service_plugins?.timerboard?[['timerboard','◷','Timerboard']]:[]),...((me.corporate_pages?.includes('corp-calendar')||me.service_plugins?.timerboard)&&me.preferences?.['corp-calendar']!==false?[['corp-calendar','▦','Calendar']]:[])]:[['overview','◇','Overview']]).map(navigationButton).join('')}</nav></div><div>${!me.recruit&&!me.inspect?.recruitment_only?`<nav class="home-nav">${navigationButton(['home','⌂','Dashboard'])}</nav>`: ''}<details class="personal-nav sidebar-section" data-sidebar="personal" ${sidebarOpen('personal')?'open':''}><summary>My Characters</summary><nav>${customNavigation('personal',nav.filter(([id])=>me.recruit?['overview','characters'].includes(id):(id!=='wealth'||me.service_plugins?.wealth)&&me.preferences?.[id]!==false&&(!me.inspect?.recruitment_only||!['plans','fittings','pi','wealth'].includes(id))))}</nav></details>${!me.recruit&&!me.inspect?.recruitment_only&&me.preferences?.['links-section']!==false&&me.links?.length?`<details class="links-nav sidebar-section" data-sidebar="links" ${sidebarOpen('links')?'open':''}><summary>Links</summary><nav>${(me.links||[]).map(l=>`<a class="external-nav" href="${esc(l.slug?'/'+l.slug:l.url)}" title="${esc(l.description)}" target="_blank" rel="noopener noreferrer"><span>↗</span>${esc(l.name)}</a>`).join('')}</nav></details>`:''}${(me.pages||[]).some(p=>p.section==='pages'&&me.preferences?.['page-'+p.id]!==false)?`<details class="pages-nav sidebar-section" data-sidebar="pages" ${sidebarOpen('pages')?'open':''}><summary>Pages</summary><nav>${customNavigation('pages')}</nav></details>`:''}<details class="management-nav sidebar-section" data-sidebar="management" ${sidebarOpen('management')?'open':''}><summary>Management</summary><nav>${customNavigation('management',managementNavigation(me))}</nav></details>${me.inspect?`<details class="inspect-nav sidebar-section" data-sidebar="inspect" ${sidebarOpen('inspect')?'open':''}><summary>Inspect Only</summary><nav>${[['inspect-pilot-check','✓','Pilot Check'],['inspect-pilot-combat','⚔','Pilot Combat'],['inspect-mail','✉','Mail'],['inspect-contacts','♙','Contacts']].map(navigationButton).join('')}</nav></details>`:''}${(me.corporation||(me.pages||[]).some(p=>p.section==='corporation'))?`<details class="corp-nav sidebar-section" data-sidebar="corporation" ${sidebarOpen('corporation')?'open':''}><summary>Corporation Management</summary><nav>${customNavigation('corporation',corpNav.filter(([id])=>(id==='admin-announcements'?me.admin&&!me.inspect:me.corporate_pages?.includes(id))&&me.preferences?.[id]!==false))}</nav></details>`:''}</div>${me.admin ? `<details class="admin-nav sidebar-section" data-sidebar="admin" ${sidebarOpen('admin')?'open':''}><summary>Admin</summary><nav>${adminNav.filter(([id])=>id==='admin-users'||me.preferences?.[id]!==false).map(([id,icon,name])=>`<button data-nav="${id}" class="${page===id?"active":""}"><span>${icon}</span>${name}</button>`).join("")}</nav></details>`:""}<div class="account"><div class="account-person"><img class="portrait" src="https://images.evetech.net/characters/${Number(me.main_id)}/portrait?size=64" alt="${esc(me.name)}"><strong>${esc(me.name)}</strong></div><div class="account-controls"><time class="eve-clock" title="EVE Time · UTC">${eveStatusLabel()} <span data-eve-clock>${eveClock().slice(4)}</span></time></div></div></aside><main>${me.inspect?`<div class="inspect-banner"><strong>Inspecting ${esc(me.inspect.name)} · Read-only</strong><button data-action="exit-inspect">Exit Inspect</button></div>`:''}<header class="topbar"><div class="page-heading"></div><div class="actions"><button data-action="update-view" hidden>New data available · Update view</button>${(page === "overview" || page === "pi") ? '<button data-action="sync">↻ Refresh all characters</button>' : ""}<span id="notification-slot">${notificationMenu()}</span><span id="page-sync-slot"></span>${page==="overview"?'<button class="primary" data-action="add-character">+ Add character</button>':""}</div></header><div id="content"></div><footer class="footer">EVE Online data provided by CCP Games. Not affiliated with CCP. Cached snapshots · all times UTC.</footer></main></div>`;
   document.documentElement.style.setProperty('--font-scale',FONT_SIZES[me.preferences?.font_size]||1);
   const fontSize=Number(me.preferences?.sidebar_font_size)||12;root.querySelector('.shell>aside')?.style.setProperty('--sidebar-font-size',Math.max(10,Math.min(20,fontSize))*(FONT_SIZES[me.preferences?.font_size]||1)+'px');
 }
@@ -284,8 +297,13 @@ function login() {
   }
   root.innerHTML = `<main class="stemp-login"><img class="stemp-login-logo" src="https://images.evetech.net/corporations/${Number(siteBrand.corporationId)}/logo?size=512" alt=""><section class="stemp-login-content" aria-labelledby="stemp-login-title"><h1 id="stemp-login-title">${esc(siteBrand.siteName)}</h1><a class="button primary" href="/auth/login">Sign in with EVE Online →</a></section></main>`;
 }
-let renderedPage=null, snapshotSignature="", checkingSnapshots=false;
+let nextWorkspaceRefresh=0,renderedPage=null, snapshotSignature="", checkingSnapshots=false;
 const snapshotKey=rows=>JSON.stringify(rows.map(c=>[c.id,c.job,c.reconnect,c.snapshots,c.errors]));
+async function timedAlerts(){
+ const start=Date.now(),result=await api('/notifications?timed=1');
+ nextWorkspaceRefresh=start+Math.min(result.delay||30000,900000);
+ return result.alerts;
+}
 async function render() {
   corpWorkspace.navigated(page);
   if(me.preferences?.theme)applyTheme(me.preferences.theme);
@@ -303,8 +321,9 @@ async function render() {
   content.setAttribute("aria-busy","true");
   if(!samePage) content.innerHTML = empty("Loading your workspace…");
   try {
+    const overviewRequest=page==='overview'&&wealthVisible()?api('/net-asset-value?summary=1').catch(()=>null):null;
     const [characterData,homeFeed]=await Promise.all([
-      !page.startsWith("corp-")||!chars.length?Promise.all([api("/characters"),api("/notifications").catch(()=>siteNotifications)]):null,
+      !page.startsWith("corp-")||!chars.length?Promise.all([api("/characters"),timedAlerts().catch(()=>{nextWorkspaceRefresh=0;return siteNotifications;})]):null,
       page==="home"?api("/home"):null
     ]);
     if(run!==renderId)return;
@@ -318,7 +337,7 @@ async function render() {
         : chars[0]?.id;
     let html = "";
     if(page==="home")html='<div class="dashboard-mobile-layout">'+homePage(homeFeed)+'</div>';
-    if (page === "overview") html = '<div class="overview-layout">'+overview()+'</div>';
+    if (page === "overview") {overviewNav=await overviewRequest;if(run!==renderId)return;html = '<div class="overview-layout">'+overview()+'</div>';}
     if (page === "skills") html = await skills();
     if (page === "characters") html = await myCharacters();
     if (page === "compare") html = await skillComparison();
@@ -342,6 +361,7 @@ async function render() {
     const expanded=await expansion.render(page);if(expanded!==null)html=`<div class="management-page">${expanded}</div>`;
     const recruitmentPage=await recruitment.render(page);if(recruitmentPage!==null)html=`<div class="management-page">${recruitmentPage}</div>`;
     const pilotAssets=await pilotAssetSearch.render(page);if(pilotAssets!==null)html=`<div class="management-page">${pilotAssets}</div>`;
+    const wealthPage=await wealth.render(page);if(wealthPage!==null)html=`<div class="management-page">${wealthPage}</div>`;
     const customPage=await sitePages.render(page);if(customPage!==null)html=`<div class="management-page">${customPage}</div>`;
     const fittingEditor=await fittingWorkbench.render(page);if(fittingEditor!==null)html=fittingEditor;
     const [extra,discordExtra,srpExtra,servicesExtra]=await Promise.all([management.render(page),discord.render(page),srp.render(page),services.render(page)]);if(srpExtra!==null||servicesExtra!==null)html=page==="admin-plugins"?`<div class="plugins-grid">${srpExtra||""}${servicesExtra||""}</div>`:(srpExtra||"")+(servicesExtra||"");if(extra!==null||discordExtra!==null)html=`<div class="management-page">${extra||''}${discordExtra||''}</div>`;
@@ -402,21 +422,41 @@ function overviewPortrait(c,alts=[]) {
  return portrait(c,toggle);
 }
 function stripeOverviewRows(){let index=0;document.querySelectorAll(".overview-character-list .overview-character-row:not(.overview-character-head)").forEach(row=>{if(!row.closest("[hidden]"))row.dataset.overviewShade=String(index++%2);});}
+function retryLabel(at){
+ const seconds=Math.ceil((Number(at)-Date.now())/1000);
+ return seconds<=0?'Retry queued':'Next retry in '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+}
+setInterval(()=>{
+ if(document.hidden||page!=='overview')return;
+ for(const el of document.querySelectorAll('[data-retry-at]'))el.textContent=retryLabel(el.dataset.retryAt);
+},1000);
+function refreshStatus(c,issues,refresh){
+ const waiting=c.errors.filter(e=>e.retry_at),other=c.errors.filter(e=>!e.retry_at);
+ const next=Math.min(...waiting.map(e=>e.retry_at));
+ const badge=issues.some(i=>i.kind==='reconnect')?tag('Reconnect required','warn'):c.job?tag(c.job,'purple'):
+  waiting.length&&!other.length?tag('ESI cooldown','warn'):c.errors.length?tag(refresh.temporary?'Temporary ESI issue':'Refresh issue','warn'):tag(c.snapshots.length?'Connected':'Awaiting first sync','dim');
+ if(!c.errors.length)return badge;
+ const countdown=waiting.length&&!c.reconnect?`<small data-retry-at="${next}">${retryLabel(next)}</small>`:'';
+ const paused=waiting.length?`<small>Rate limited · ${waiting.map(e=>esc(e.kind)).join(', ')}</small>`:'';
+ return badge+countdown+`<details><summary>Refresh details (${c.errors.length})</summary>${paused}${other.map(e=>`<small>${esc(e.kind)}: ${esc(e.message)}</small>`).join('')}<small>Saved data retained.</small></details>`;
+}
 function overviewCharacters() {
  let visibleRowIndex=0;
  const groups=overviewGroups(characterGroups(chars),chars,overviewPrefs),searching=!!overviewPrefs.q.trim()||overviewPrefs.filter!=='all';
  const renderCharacter=(c,alts=[],visible=true)=>{
  const grouped=alts.length&&overviewPrefs.totals&&!overviewIsOpen(c.id),members=[c,...alts],sp=overviewTotals(grouped?members:[c],'total_sp'),isk=overviewTotals(grouped?members:[c],'isk'),refresh=overviewRefresh(c),issues=overviewIssues(c,chars);
- return `<div id="overview-character-${c.id}" class="overview-character-row" tabindex="-1" data-overview-shade="${visible?visibleRowIndex++%2:0}"><div class="overview-character-identity">${groupControl(c)}${overviewPortrait(c,alts)}${searching&&!overviewMatches(c,chars,overviewPrefs)?'<small class="overview-context">Group context</small>':''}</div><div class="numeric overview-skillpoints"><span class="mobile-field-label">Skillpoints</span>${num(sp.value)}${grouped?`<small>Group total · ${members.length} chars${sp.partial?' · partial':''}</small>`:''}</div><div class="numeric overview-wallet"><span class="mobile-field-label">ISK</span>${isk.value==null?'—':isk.value.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}${grouped?`<small>Group total${isk.partial?' · partial':''}</small>`:''}</div>${subscriptionCell(c)}<div>${issues.some(i=>i.kind==='reconnect')?tag('Reconnect required','warn'):c.job?tag(c.job,'purple'):c.errors.length?tag(refresh.temporary?'Temporary ESI issue':'Refresh issue','warn'):tag(c.snapshots.length?'Connected':'Awaiting first sync','dim')}${c.errors.length?`<details><summary>Refresh details (${c.errors.length})</summary>${c.errors.map(e=>`<small>${esc(e.kind)}: ${esc(e.message)}</small>`).join('')}<small>Saved data is retained.</small></details>`:''}</div><div><small>Latest success</small>${date(refresh.latest)}${refresh.older?`<small class="overview-stale">Some data is due for refresh</small>`:''}</div><div><div class="actions"><button data-sync-char="${c.id}">↻ Sync</button>${issues.some(i=>i.kind==='reconnect')?'<a class="button" href="/auth/login?link=1">Reconnect</a>':''}<details class="overview-actions"><summary aria-label="More actions for ${esc(c.name)}">•••</summary><div>${issues.some(i=>i.kind==='reconnect')?'':'<a class="button" href="/auth/login?link=1">Reconnect</a>'}${c.main?'':`<button data-move="${c.id}" data-direction="-1" ${!canMoveCharacter(c,-1)?'disabled':''}>↑ Move up</button><button data-move="${c.id}" data-direction="1" ${!canMoveCharacter(c,1)?'disabled':''}>↓ Move down</button><button class="danger" data-unlink="${c.id}">Unlink</button>`}</div></details></div></div></div>`;
+ return `<div id="overview-character-${c.id}" class="overview-character-row" tabindex="-1" data-overview-shade="${visible?visibleRowIndex++%2:0}"><div class="overview-character-identity">${groupControl(c)}${overviewPortrait(c,alts)}${searching&&!overviewMatches(c,chars,overviewPrefs)?'<small class="overview-context">Group context</small>':''}</div><div class="numeric overview-skillpoints"><span class="mobile-field-label">Skillpoints</span>${num(sp.value)}${grouped?`<small>Group total · ${members.length} chars${sp.partial?' · partial':''}</small>`:''}</div><div class="numeric overview-wallet"><span class="mobile-field-label">ISK</span>${isk.value==null?'—':isk.value.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}${grouped?`<small>Group total${isk.partial?' · partial':''}</small>`:''}</div>${subscriptionCell(c)}<div>${refreshStatus(c,issues,refresh)}</div><div><small>Latest success</small>${date(refresh.latest)}${refresh.older?`<small class="overview-stale">Some data is due for refresh</small>`:''}</div><div><div class="actions"><button data-sync-char="${c.id}">↻ Sync</button>${issues.some(i=>i.kind==='reconnect')?'<a class="button" href="/auth/login?link=1">Reconnect</a>':''}<details class="overview-actions"><summary aria-label="More actions for ${esc(c.name)}">•••</summary><div>${issues.some(i=>i.kind==='reconnect')?'':'<a class="button" href="/auth/login?link=1">Reconnect</a>'}${c.main?'':`<button data-move="${c.id}" data-direction="-1" ${!canMoveCharacter(c,-1)?'disabled':''}>↑ Move up</button><button data-move="${c.id}" data-direction="1" ${!canMoveCharacter(c,1)?'disabled':''}>↓ Move down</button><button class="danger" data-unlink="${c.id}">Unlink</button>`}</div></details></div></div></div>`;
  };
  return `<small id="overview-result-count" role="status">${groups.length} of ${characterGroups(chars).length} groups shown${searching?' · matching groups expanded; related characters kept together':''}</small><div class="overview-character-scroll"><div class="overview-character-list"><div class="overview-character-row overview-character-head"><span>Character</span><span>Skillpoints</span><span>ISK</span><span>Subscription</span><span>Data status</span><span>Last successful refresh</span><span>Actions</span></div>${groups.map(g=>`<div class="overview-character-group">${g.main?renderCharacter(g.main,g.alts):''}${g.alts.length?`<div id="overview-alts-${g.id}" class="overview-alt-rows" ${overviewIsOpen(g.id)?'':'hidden'}>${g.alts.map(c=>renderCharacter(c,[],overviewIsOpen(g.id))).join('')}</div>`:''}</div>`).join('')}</div></div>${groups.length?'':empty('No characters match','Try another name or clear the filters.')}`;
 }
 function updateOverviewList(){const target=document.querySelector('#overview-list');if(target){target.innerHTML=overviewCharacters();applyVisualStyles();}}
+let overviewNav=null;
+const wealthVisible=()=>!!me&&!!me.service_plugins?.wealth&&!me.recruit&&!me.inspect&&me.preferences?.wealth!==false;
 function overview() {
  loadOverviewView();
  const attention=overviewAttention(chars),{issues,affected}=attention,sp=overviewTotals(chars,'total_sp'),isk=overviewTotals(chars,'isk'),working=chars.filter(c=>c.job).length;
  const stat=(label,value,note='')=>`<div class="card"><div class="label">${label}</div><div class="stat">${value}</div>${note?`<small>${note}</small>`:''}</div>`;
- return `${!me.preferences?.overview_guide_dismissed?`<section class="notice overview-guide" aria-label="Getting started"><div class="panelhead"><strong>Getting started</strong><button data-action="dismiss-overview-guide" ${me.inspect?'disabled':''} aria-label="Dismiss getting started guide permanently" title="Hide this guide permanently">×</button></div><p><strong>Mains:</strong> use <strong>Add character</strong>, sign in with EVE, then choose <strong>Main</strong> in the character dropdown. <strong>Alts:</strong> add each character, then choose <strong>Alt of…</strong> and its main in that dropdown. <strong>Subscription:</strong> Enter the main’s expiry date or turn on Recurring to hide expiry reminders. Expand the alts to record an MCT expiry for an individual pilot. Dates are recorded manually.</p></section>`:''}<div class="cards overview-totals overview-summary">${stat('Total Skillpoints',num(sp.value),sp.partial?'Partial · some characters await data':'All linked characters')}${stat('Total ISK',num(isk.value),isk.partial?'Partial · some wallets await data':'All linked characters')}${stat('Characters',chars.length,characterGroups(chars).length+' main groups')}${stat('Needs Attention',affected,attention.checks+' checks flagged')}</div>${me.recruit?`<section class="notice"><strong>Recruit Overview</strong><p>Your characters and main/alt links carry over when corporation membership is confirmed.</p><button data-nav="recruit-application">View Application</button></section>`:''}${overviewAttentionView(attention,esc)}<section class="panel"><div class="panelhead"><h2>Your characters</h2><div class="actions overview-view-toggle" aria-label="Character display"><button data-overview-mode="combined" aria-pressed="${!overviewExpanded}">Combine alts</button><button data-overview-mode="expanded" aria-pressed="${overviewExpanded}">Expand</button></div></div><div class="overview-toolbar"><label>Search<input id="overview-search" type="search" maxlength="120" placeholder="Character name…" value="${esc(overviewPrefs.q)}"></label><label>Show<select id="overview-filter">${Object.entries(OVERVIEW_FILTERS).map(([id,label])=>`<option value="${id}" ${overviewPrefs.filter===id?'selected':''}>${label}</option>`).join('')}</select></label><label>Sort<select id="overview-sort">${Object.entries(OVERVIEW_SORTS).map(([id,label])=>`<option value="${id}" ${overviewPrefs.sort===id?'selected':''}>${label}</option>`).join('')}</select></label><label class="overview-total-toggle"><input id="overview-group-totals" type="checkbox" ${overviewPrefs.totals?'checked':''}> Group totals when collapsed</label><button data-action="overview-clear">Clear filters</button></div><div id="overview-list">${chars.length?overviewCharacters():empty('Add your first character')}</div><small>${working?working+' character refreshes queued · ':''}Background refreshes respect EVE cache times. Subscription expiry is manually recorded. View preferences are remembered on this browser.</small></section>`;
+ return `${!me.preferences?.overview_guide_dismissed?`<section class="notice overview-guide" aria-label="Getting started"><div class="panelhead"><strong>Getting started</strong><button data-action="dismiss-overview-guide" ${me.inspect?'disabled':''} aria-label="Dismiss getting started guide permanently" title="Hide this guide permanently">×</button></div><p><strong>Mains:</strong> use <strong>Add character</strong>, sign in with EVE, then choose <strong>Main</strong> in the character dropdown. <strong>Alts:</strong> add each character, then choose <strong>Alt of…</strong> and its main in that dropdown. <strong>Subscription:</strong> Enter the main’s expiry date or turn on Recurring to hide expiry reminders. Expand the alts to record an MCT expiry for an individual pilot. Dates are recorded manually.</p></section>`:''}<div class="cards overview-totals overview-summary${wealthVisible()?' with-wealth':''}">${stat('Total Skillpoints',num(sp.value),sp.partial?'Partial · some characters await data':'All linked characters')}${stat('Total ISK',num(isk.value),isk.partial?'Partial · some wallets await data':'All linked characters')}${stat('Characters',chars.length,characterGroups(chars).length+' main groups')}${stat('Needs Attention',affected,attention.checks+' checks flagged')}${wealthVisible()?overviewNavCard(overviewNav,{esc}):''}</div>${me.recruit?`<section class="notice"><strong>Recruit Overview</strong><p>Your characters and main/alt links carry over when corporation membership is confirmed.</p><button data-nav="recruit-application">View Application</button></section>`:''}${overviewAttentionView(attention,esc)}<section class="panel"><div class="panelhead"><h2>Your characters</h2><div class="actions overview-view-toggle" aria-label="Character display"><button data-overview-mode="combined" aria-pressed="${!overviewExpanded}">Combine alts</button><button data-overview-mode="expanded" aria-pressed="${overviewExpanded}">Expand</button></div></div><div class="overview-toolbar"><label>Search<input id="overview-search" type="search" maxlength="120" placeholder="Character name…" value="${esc(overviewPrefs.q)}"></label><label>Show<select id="overview-filter">${Object.entries(OVERVIEW_FILTERS).map(([id,label])=>`<option value="${id}" ${overviewPrefs.filter===id?'selected':''}>${label}</option>`).join('')}</select></label><label>Sort<select id="overview-sort">${Object.entries(OVERVIEW_SORTS).map(([id,label])=>`<option value="${id}" ${overviewPrefs.sort===id?'selected':''}>${label}</option>`).join('')}</select></label><label class="overview-total-toggle"><input id="overview-group-totals" type="checkbox" ${overviewPrefs.totals?'checked':''}> Group totals when collapsed</label><button data-action="overview-clear">Clear filters</button></div><div id="overview-list">${chars.length?overviewCharacters():empty('Add your first character')}</div><small>${working?working+' character refreshes queued · ':''}Background refreshes respect EVE cache times. Subscription expiry is manually recorded. View preferences are remembered on this browser.</small></section>`;
 }
 let trainingOverview=[],selectedTrainingKey='',showTrainingAlts=false,selectedSkillsSnapshot=null,skillsView=skillsPreferences(),skillsScope='',skillsExplicitSelected=null;
 const skillsHelpers={esc,num,date:skillsDate,eta,table,eveIcon};
@@ -795,6 +835,7 @@ async function adminPage() {
   const recruits=users.filter(u=>userRole(u)==='recruit'),members=users.filter(u=>userRole(u)!=='recruit'),recruitTotal=allUsers.filter(u=>userRole(u)==='recruit').length;
   return intro("Users","Recruits first, followed by other users. Search, filters and sorting apply to both lists.",'<button data-nav="admin-removals">Removals</button>')+filters+userSection('Recruits List',recruits,recruitTotal)+userSection('Users',members,allUsers.length-recruitTotal,`<div class="toolbar"><button data-action="users-whitelist-review">Check Whitelist</button><small>${allUsers.filter(u=>u.whitelist?.status==='pending').length} pending · ${allUsers.filter(u=>u.whitelist?.status==='denied').length} outside whitelist. Use Refresh status for results. Cleanup removes whole accounts only; ESI errors, admins and active recruits are protected.</small></div>`);
  }
+ if(page==='admin-health')return (await import('./operations-health.mjs')).healthView({api,intro,table,esc,num,date});
  if(page==="admin-esi") {
   const data=await api("/admin/esi");
   const reconnect=data.characters.filter(c=>c.reconnect);
@@ -988,7 +1029,7 @@ This wipes their saved data, fittings, plans, settings, group memberships, ESI t
       if(page==='fitting-workbench'&&b.dataset.nav!==page&&!fittingWorkbench.canLeave())return;
       myPilotFocus=null;
       if(page==='characters'&&Object.hasOwn(pageAlts,b.dataset.nav)&&chars.find(c=>c.id===Number(selected))?.parent_id!==Number(selected))pageAlts[b.dataset.nav]=true;
-      if(b.dataset.homeAction){if(b.dataset.nav==='srp')srp.focus(b.dataset.homeAction);else services.focus(b.dataset.nav,b.dataset.homeAction);}
+      if(b.dataset.homeAction){if(b.dataset.nav==='srp')await srp.focus(b.dataset.homeAction);else await services.focus(b.dataset.nav,b.dataset.homeAction);}
       page = b.dataset.nav;
       history.replaceState(null,"","#"+page);
       assetOffset = 0;
@@ -1482,16 +1523,31 @@ try {
     checkingSnapshots=true;
     try{
       const current=await api('/me'),promoted=me.recruit&&!current.recruit&&!current.inspect,changed=accessChanged(me,current);
+      const sameIdentity=me.main_id===current.main_id&&JSON.stringify(me.inspect)===JSON.stringify(current.inspect);
+      const unchanged=nextWorkspaceRefresh>0&&sameIdentity&&current.workspace_revision!=null&&me.workspace_revision===current.workspace_revision;
+      if(!sameIdentity){chars=[];siteNotifications=[];overviewNav=null;renderedPage=null;}
       me=current;
-      if(changed){
+      if(changed||!sameIdentity){
         if(promoted){if(page==='recruit-application')page='overview';sidebarPreferences().management=true;}
         renderedPage=null;await render();
         if(promoted)toast('Membership confirmed · Groups and normal member pages are now available.');
         return;
       }
-      siteNotifications=await api('/notifications');refreshNotificationMenu();
-      const latest=await api('/characters');if(snapshotKey(latest)!==snapshotSignature)document.querySelector('[data-action=update-view]')?.removeAttribute('hidden');
-    }catch{}finally{checkingSnapshots=false;}
+      if(unchanged&&Date.now()<nextWorkspaceRefresh)return;
+      nextWorkspaceRefresh=0;
+      const [alerts,latest]=await Promise.all([timedAlerts(),unchanged?null:api('/characters')]);
+      if(me!==current)return;
+      siteNotifications=alerts;refreshNotificationMenu();
+      if(latest&&snapshotKey(latest)!==snapshotSignature){
+        const hasRetry=rows=>rows.some(c=>c.errors.some(e=>e.retry_at));
+        if(page==='overview'&&(hasRetry(chars)||hasRetry(latest))){
+          const opened=[...document.querySelectorAll('.overview-character-row details[open]')].map(el=>el.closest('.overview-character-row').id);
+          chars=latest;updateOverviewList();
+          for(const id of opened)document.getElementById(id)?.querySelector('details')?.setAttribute('open','');
+        }
+        document.querySelector('[data-action=update-view]')?.removeAttribute('hidden');
+      }
+    }catch{nextWorkspaceRefresh=0;}finally{checkingSnapshots=false;}
   };
   setInterval(checkWorkspaceUpdates,30000);
   document.addEventListener('visibilitychange',()=>{homeRefresh.resume();if(!document.hidden)void checkWorkspaceUpdates();});
@@ -1532,7 +1588,7 @@ function downloadSkillPlan(text,name='skill-plan.txt'){const url=URL.createObjec
 document.addEventListener('click',async e=>{
  const b=e.target.closest('[data-dl-workbench],[data-dl-check],[data-dl-open],[data-dl-create-plan],[data-dl-export-plan],[data-dl-export-pilot],[data-dl-copy-pilot],[data-dl-missing-toggle],[data-dl-alts]');if(!b)return;e.preventDefault();b.disabled=true;const status=b.closest('.dl-pilot')?.querySelector('[role=status]');
  try{
-  if(b.hasAttribute('data-dl-workbench')){if(page==='fitting-workbench'&&!fittingWorkbench.canLeave())return;dialog.close();fittingWorkbench.selectDocument(b.dataset.dlWorkbench);page='fitting-workbench';history.replaceState(null,'','#'+page);await render();}
+  if(b.hasAttribute('data-dl-workbench')){if(page==='fitting-workbench'&&!fittingWorkbench.canLeave())return;dialog.close();await fittingWorkbench.selectDocument(b.dataset.dlWorkbench);page='fitting-workbench';history.replaceState(null,'','#'+page);await render();}
   else if(b.hasAttribute('data-dl-check')||b.hasAttribute('data-dl-open')){await showDocument(b.dataset.dlCheck||b.dataset.dlOpen);const selectedPilot=documentLibrary.pilot();if(selectedPilot){const form=document.querySelector('#compare');if(form)form.elements.character.value=selectedPilot;const card=[...document.querySelectorAll('[data-dl-pilot]')].find(el=>el.dataset.dlPilot===selectedPilot);if(card){if(card.dataset.dlAlt==='true'){const list=card.closest('.document-pilots');list.classList.add('show-alts');const toggle=list.querySelector('[data-dl-alts]');toggle.textContent='Hide alts';toggle.setAttribute('aria-pressed','true');}card.open=true;card.scrollIntoView({block:'nearest'});}}}
   else if(b.hasAttribute('data-dl-create-plan')){const result=await api('/documents/'+encodeURIComponent(b.dataset.dlCreatePlan)+'/create-plan',{});toast('Private skill plan created and linked for your account.');await render();await showDocument(result.id);}
   else if(b.hasAttribute('data-dl-export-plan')){const doc=await api('/documents/'+encodeURIComponent(b.dataset.dlExportPlan));downloadSkillPlan(doc.body.map(r=>r.name+' '+r.level).join('\n'));}

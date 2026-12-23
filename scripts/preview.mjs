@@ -11,9 +11,10 @@ import { openStore } from "../lib/store.mjs";
 import { catalog } from "../lib/catalog.mjs";
 import { hash,cryptoBox } from "../lib/security.mjs";
 import { createApp } from "../server.mjs";
+import { navStore,saveHistoryPoint,HOURLY_DAYS } from "../lib/net-asset-value.mjs";
 const dir = mkdtempSync(join(tmpdir(), "tools-preview-")),
   db = openStore(dir),
-  cat = catalog("data");
+  cat = catalog();
 const previewMoonPrices=[...new Set(Object.values(moonRecipes.recipes.athanor).flatMap(recipe=>recipe.materials.map(m=>m.name)))].map((name,i)=>({type_id:cat.named(name),average_price:name==='Pyerite'?10:name==='Mexallon'?60:(i+1)*100})).filter(p=>p.type_id);
 db.prepare("INSERT INTO users VALUES(1,1000001,?,1)").run(
   "Preview workspace · sample data",
@@ -140,14 +141,14 @@ db.prepare("INSERT INTO sessions VALUES(?,1,?)").run(
   hash("local-preview"),
   Date.now() + 3600000,
 );
-db.prepare("INSERT INTO corp_authorizations VALUES(1,1000001,'Example Main','preview',668298004,?,?,?,'Director',?)").run(cryptoBox("ab".repeat(32)).seal({access_token:"preview"}),JSON.stringify(["esi-characters.read_corporation_roles.v1"]),Date.now()+3600000,Date.now());
+db.prepare("INSERT INTO corp_authorizations VALUES(1,1000001,'Example Main','preview',99001234,?,?,?,'Director',?)").run(cryptoBox("ab".repeat(32)).seal({access_token:"preview"}),JSON.stringify(["esi-characters.read_corporation_roles.v1"]),Date.now()+3600000,Date.now());
 const corpExample={id:123,type_id:81826,type_name:"Metenox Moon Drill",kind:"Moon Drill",name:"Example Moon Drill · 4-8",system:"TDE4-H",region:"Geminate",moon_id:40159095,state:"shield_vulnerable",timer:null,reinforce_hour:19,services:[{name:"Metenox Moon Drill",state:"online"}],fuel_expires:null,fuel:720,gas:28000,rate:5,gas_rate:200,mining:"online",inventory_at:Date.now(),materials:[{type_id:16634,name:"Titanium",quantity:85000},{type_id:16640,name:"Cadmium",quantity:28000}],history:[{from:Date.now()-90000000,to:Date.now()-86400000,emptied:true,items:[{type_id:16634,name:"Titanium",quantity:170000}]}]};
-db.prepare("INSERT INTO corp_snapshots VALUES(668298004,?,?)").run(JSON.stringify([corpExample,{...corpExample,id:124,type_id:35833,type_name:"Fortizar",kind:"Structure",name:"Example Citadel",gas:null,gas_rate:null,rate:18,fuel:12960,fuel_expires:new Date(Date.now()+720*3600000).toISOString(),materials:[],history:[],services:[{name:"Cloning",state:"online"}],timer:new Date(Date.now()+86400000).toISOString(),state:"armor_reinforce"},{...corpExample,id:125,type_id:16213,type_name:"Caldari Control Tower",kind:"POS",name:"Example POS · Moon IV",rate:40,fuel:9600,gas:null,gas_rate:null,services:null,state:"online",materials:[],history:[],fuels:[{type_id:4051,name:"Nitrogen Fuel Block",quantity:9600},{type_id:16275,name:"Strontium Clathrates",quantity:3000}]}]),Date.now());
+db.prepare("INSERT INTO corp_snapshots VALUES(99001234,?,?)").run(JSON.stringify([corpExample,{...corpExample,id:124,type_id:35833,type_name:"Fortizar",kind:"Structure",name:"Example Citadel",gas:null,gas_rate:null,rate:18,fuel:12960,fuel_expires:new Date(Date.now()+720*3600000).toISOString(),materials:[],history:[],services:[{name:"Cloning",state:"online"}],timer:new Date(Date.now()+86400000).toISOString(),state:"armor_reinforce"},{...corpExample,id:125,type_id:16213,type_name:"Caldari Control Tower",kind:"POS",name:"Example POS · Moon IV",rate:40,fuel:9600,gas:null,gas_rate:null,services:null,state:"online",materials:[],history:[],fuels:[{type_id:4051,name:"Nitrogen Fuel Block",quantity:9600},{type_id:16275,name:"Strontium Clathrates",quantity:3000}]}]),Date.now());
 const extractionExample={structure_id:126,moon_id:40018857,extraction_start_time:new Date(Date.now()-5*86400000).toISOString(),chunk_arrival_time:new Date(Date.now()+2*86400000+3*3600000).toISOString(),natural_decay_time:new Date(Date.now()+4*86400000).toISOString()};
 db.prepare('INSERT INTO public_cache VALUES(?,?,?)').run('/tools/moon-extractions',JSON.stringify({rows:[extractionExample],updated:Date.now(),error:null}),0);
-const savedCorp=JSON.parse(db.prepare('SELECT data FROM corp_snapshots WHERE corporation_id=668298004').get().data);
+const savedCorp=JSON.parse(db.prepare('SELECT data FROM corp_snapshots WHERE corporation_id=99001234').get().data);
 savedCorp.push({...corpExample,id:126,type_id:35835,type_name:'Athanor',kind:'Structure',name:'Example Athanor',system:'LS9B-9',materials:[]});
-db.prepare('UPDATE corp_snapshots SET data=? WHERE corporation_id=668298004').run(JSON.stringify(savedCorp));
+db.prepare('UPDATE corp_snapshots SET data=? WHERE corporation_id=99001234').run(JSON.stringify(savedCorp));
 db.prepare('INSERT INTO public_cache VALUES(?,?,?)').run('/tools/corp-industry',JSON.stringify({updated:Date.now(),error:null,rows:[{job_id:1,product_type_id:587,blueprint_type_id:688,name:'Rifter',activity_id:1,runs:20,installer:'Example Main',location:'Example Citadel',status:'active',end_date:new Date(Date.now()+9000000).toISOString()},{job_id:2,blueprint_type_id:688,name:'Rifter Blueprint',activity_id:5,runs:10,installer:'Example Industrial',location:'Example Citadel',status:'ready',end_date:new Date(Date.now()-900000).toISOString()},{job_id:3,product_type_id:587,blueprint_type_id:688,name:'Rifter',activity_id:1,runs:5,installer:'Example Main',location:'Example Citadel',status:'paused',end_date:new Date(Date.now()-900000).toISOString()}]}),0);
 db.prepare('UPDATE character_groups SET parent_id=1000001 WHERE character_id=1000003').run();
 db.prepare('INSERT INTO documents VALUES(?,?,?,?,?,?,?)').run('preview-fitting',1,'fitting','Preview Rifter',JSON.stringify('[Rifter, Preview Rifter]'),0,Date.now());
@@ -156,11 +157,11 @@ db.prepare('UPDATE corp_authorizations SET scopes=?').run(JSON.stringify(CORP_SC
 db.prepare('UPDATE characters SET scopes=?').run(JSON.stringify(SCOPES));
 const now=Date.now(),divisions={hangar:[{division:1,name:'Fleet Ships'},{division:2,name:'Industry Stock'}],wallet:Array.from({length:7},(_,i)=>({division:i+1,name:i===0?'Master Wallet':'Division '+(i+1)}))};
 const sampleRoles={roles:['Accountant'],roles_at_hq:['Hangar_Query_1','Hangar_Take_1'],grantable_roles:['Account_Take_2']};
-const samplePilots=[{id:1000001,name:'Example Main',joined:'2020-05-01T12:00:00Z',last_login:new Date(now-7200000).toISOString(),ship:'Rifter',location:'Example Citadel',signed_up:true,titles:[{id:1,name:'<color=0xff00ff00>STEMP Member<color=0xff808080>'}],direct_roles:sampleRoles,rights:pilotAccess(sampleRoles,[{roles:['Account_Take_2']}],divisions)},{id:1000010,name:'Example Director',joined:'2018-01-01T12:00:00Z',last_login:new Date(now-86400000).toISOString(),ship:'Avatar',location:'Example Citadel',signed_up:false,titles:[{id:2,name:'Director'}],direct_roles:{roles:['Director']},rights:pilotAccess({roles:['Director']},[],divisions)}];
+const samplePilots=[{id:1000001,name:'Example Main',joined:'2020-05-01T12:00:00Z',last_login:new Date(now-7200000).toISOString(),ship:'Rifter',location:'Example Citadel',signed_up:true,titles:[{id:1,name:'<color=0xff00ff00>EXMP Member<color=0xff808080>'}],direct_roles:sampleRoles,rights:pilotAccess(sampleRoles,[{roles:['Account_Take_2']}],divisions)},{id:1000010,name:'Example Director',joined:'2018-01-01T12:00:00Z',last_login:new Date(now-86400000).toISOString(),ship:'Avatar',location:'Example Citadel',signed_up:false,titles:[{id:2,name:'Director'}],direct_roles:{roles:['Director']},rights:pilotAccess({roles:['Director']},[],divisions)}];
 const cache=(name,data)=>db.prepare('INSERT OR REPLACE INTO public_cache VALUES(?,?,?)').run('/tools/corp-data/'+name,JSON.stringify({...data,updated:now,error:null}),now+3600000);
 cache('pilots',{rows:samplePilots,divisions,warnings:[]});
 cache('assets-v2',{rows:[{item_id:9001,type_id:587,name:'Rifter',location_id:124,root_location_id:124,location:'Example Citadel',location_flag:'CorpSAG1',quantity:1,is_singleton:true},{item_id:9002,type_id:2048,name:'Damage Control II',location_id:9001,root_location_id:124,location:'Example Citadel',location_flag:'LoSlot0',quantity:1},{item_id:9003,type_id:34,name:'Tritanium',location_id:124,root_location_id:124,location:'Example Citadel',location_flag:'CorpSAG2',quantity:1000000}],locations:{124:'Example Citadel'}});
-cache('wallet',{rows:divisions.wallet.map(d=>({...d,balance:d.division*123456789,journal:[{id:d.division,date:new Date(now-3600000).toISOString(),amount:1000000,balance:d.division*123456789,ref_type:'bounty_prize_corporation_tax',first_party_id:1000001,second_party_id:668298004}],transactions:[{transaction_id:d.division,date:new Date(now-7200000).toISOString(),quantity:10,unit_price:800000,is_buy:true,type_id:587,name:'Rifter',client_id:1000001}]})),names:{1000001:'Example Main',668298004:'Sacred Templars'},warnings:[],started_at:now});
+cache('wallet',{rows:divisions.wallet.map(d=>({...d,balance:d.division*123456789,journal:[{id:d.division,date:new Date(now-3600000).toISOString(),amount:1000000,balance:d.division*123456789,ref_type:'bounty_prize_corporation_tax',first_party_id:1000001,second_party_id:99001234}],transactions:[{transaction_id:d.division,date:new Date(now-7200000).toISOString(),quantity:10,unit_price:800000,is_buy:true,type_id:587,name:'Rifter',client_id:1000001}]})),names:{1000001:'Example Main',99001234:'Example Industries'},warnings:[],started_at:now});
 const marketOrder={order_id:1,type_id:587,name:'Rifter',price:800000,volume_remain:10,volume_total:20,is_buy_order:true,issued:new Date(now-86400000).toISOString(),duration:2,location_id:60003760,status:'active'};
 db.prepare('INSERT OR REPLACE INTO snapshots VALUES(?,?,?,?,?,NULL)').run(1000001,'market',JSON.stringify({active:[marketOrder,{...marketOrder,order_id:2,is_buy_order:false,price:950000}],history:[{...marketOrder,order_id:3,volume_remain:0,status:'fulfilled'},{...marketOrder,order_id:4,volume_remain:3,status:'cancelled'}],locations:{60003760:'Jita IV - Moon 4'},started_at:now}),now,now+3600000);
 for(const [uid,id,name] of [[2,1000011,'Example Logistics Pilot'],[3,1000012,'Example Recruit'],[4,1000013,'Example Industry Manager']]){
@@ -177,6 +178,7 @@ for(const [id,amount] of [[1000001,1000000],[1000002,2000000],[1000003,3000000]]
 const blueprint={item_id:900001,type_id:691,name:cat.type(691).name,quantity:-2,runs:100,material_efficiency:10,time_efficiency:20,location_id:60003760};
 for(const character of [1000001,1000002,1000003]){
  const snap=(kind,data)=>db.prepare('INSERT OR REPLACE INTO snapshots VALUES(?,?,?,?,?,NULL)').run(character,kind,JSON.stringify(data),now,now+3600000);
+ snap('roles',{corporation_id:99001234,corporation_name:'Example Industries',roles:['Accountant']});
  snap('standings',{rows:[{from_id:1000035,name:'Caldari Navy',from_type:'npc_corp',standing:7.2},{from_id:500004,name:'Gallente Federation',from_type:'faction',standing:-1.5}]});
  snap('fatigue',{jump_fatigue_expire_date:new Date(now+3600000).toISOString(),last_jump_date:new Date(now-3600000).toISOString(),last_update_date:new Date(now-1000).toISOString()});
  snap('loyalty',{balances:[{corporation_id:1000035,corporation:'Caldari Navy',loyalty_points:120000}]});
@@ -204,23 +206,39 @@ seedCorp('blueprints-v2',{rows:[{...blueprint,location:'Example Trade Station',r
 seedCorp('standings',{rows:[{from_id:1000035,name:'Caldari Navy',from_type:'npc_corp',standing:4.8},{from_id:500004,name:'Gallente Federation',from_type:'faction',standing:-2}]});
 seedCorp('contracts',{contracts:[{contract_id:1,title:'Doctrine ship delivery',type:'courier',status:'outstanding',issuer_id:1000001,assignee_id:1000002,reward:10000000,collateral:100000000,date_issued:new Date(now-86400000).toISOString(),date_expired:new Date(now+3*86400000).toISOString(),start_location_id:60003760,end_location_id:60003760,observed:now}],names:{1000001:'Example Main',1000002:'Example Industrial'},locations:{60003760:'Example Station'}});
 seedCorp('market',{active:[{order_id:1,type_id:34,name:'Tritanium',is_buy_order:true,volume_remain:500000,volume_total:1000000,price:4.5,location_id:60003760,issued:new Date(now-86400000).toISOString(),duration:2,status:'active'}],history:[{order_id:2,type_id:587,name:'Rifter',is_buy_order:false,volume_remain:0,volume_total:10,price:500000,location_id:60003760,issued:new Date(now-7*86400000).toISOString(),status:'fulfilled',state:'expired'}],locations:{60003760:'Example Station'}});
+// Fictional login whitelist and Wealth history so the preview pilot can sign in and the NAV graph has points.
+// History is scaled (k) to sit near the preview's own live valuation, which prices every stub item at 1.5M ISK.
+db.prepare('INSERT OR IGNORE INTO login_whitelist VALUES(?,?)').run(99001234,'Example Industries');
+navStore(db);
+for(let i=44*24;i>=1;i--){
+ const at=now-i*3600000,wave=Math.sin(i/90)*0.06+Math.sin(i/9)*0.01,base=1+wave-i/(44*24)*0.08;
+ const k=290,parts={wallets:1.2e9*base*k,assets:0.9e9*base*k,ships_fitted:0.6e9*k,sell_orders:0.35e9*base*k,buy_escrow:0.08e9*k,contracts:0.25e9*k,in_production:0.12e9*k};
+ if(i>HOURLY_DAYS*24&&i%24)continue;
+ saveHistoryPoint(db,1,{total:Object.values(parts).reduce((a,b)=>a+b,0),parts},at);
+}
+if(process.env.PREVIEW_COOLDOWN==='1'){
+ for(const kind of ['skills','wallet','clones','industry','pi','mining','wallet-history','contracts','fatigue'])
+  db.prepare("INSERT OR REPLACE INTO sync_errors VALUES(1000001,?,'ESI rate-limit cooldown; saved data retained. Next sync will retry.')").run(kind);
+}
 const { app,recruitMembership } = createApp({
  overviewNetwork:async url=>new Response(JSON.stringify(url.includes('zkill')?{shipsDestroyed:120,shipsLost:50,iskDestroyed:12000000000,iskLost:3000000000}:url.includes('evewho')?{characters:[]}:{})),
  corpNetwork:async url=>{const p=new URL(url).pathname;return new Response(JSON.stringify(p.endsWith('/members')?[1000001,1000002,1000003,1000011,1000014,1000099]:p.endsWith('/membertracking')?[1000001,1000002,1000003,1000011,1000014,1000099].map((id,i)=>({character_id:id,logon_date:new Date(Date.now()-i*3600000).toISOString(),location_id:124,ship_type_id:587})):[]),{headers:{'content-type':'application/json','cache-control':'max-age=3600'}});},
- membershipLookup:async id=>({corporation_id:process.env.PREVIEW_RECRUIT_GROUPS==='1'&&id===2000001?999:668298004}),
-  verifyCorporation:async()=>({id:668298004,role:"Director"}),
+ membershipLookup:async id=>({corporation_id:process.env.PREVIEW_RECRUIT_GROUPS==='1'&&id===2000001?999:99001234}),
+  verifyCorporation:async()=>({id:99001234,role:"Director"}),
   db,
   cat,
   data: dir,
   base: "http://127.0.0.1:3014",
   key: "ab".repeat(32),
   owner: 1000001,
-  eve: {get:async path=>path.endsWith('/fittings')?[{fitting_id:1,name:'Preview Saved Rifter',description:'Example saved in-game fitting',ship_type_id:587,items:[{type_id:2048,flag:'LoSlot0',quantity:1}]}]:[],publicGet:async path=>path==="/markets/prices"?previewMoonPrices:path.startsWith("/corporations/")?{name:"Sacred Templars",ticker:"STEMP",member_count:6,tax_rate:0.1,date_founded:"2008-01-01T00:00:00Z"}:{},request:async(path,character,method,body)=>{if(path==='/characters/affiliation')return {pages:1,data:body.map(id=>({character_id:id,corporation_id:668298004}))};if(path==='/universe/names')return {data:body.map(id=>({id,name:id===668298004?'Sacred Templars':'Example '+id}))};const type=Number(new URL('https://esi.evetech.net'+path).searchParams.get('type_id'));return {pages:1,expires:Date.now()+3600000,data:[{type_id:type,location_id:60003760,is_buy_order:false,volume_remain:10000,price:type===9848?85000:1500000}]};}},
+  corporationId:99001234,corporationName:"Example Industries",corporationTicker:"EXMP",
+  eve: {get:async path=>path.endsWith('/fittings')?[{fitting_id:1,name:'Preview Saved Rifter',description:'Example saved in-game fitting',ship_type_id:587,items:[{type_id:2048,flag:'LoSlot0',quantity:1}]}]:[],publicGet:async path=>path==="/markets/prices"?previewMoonPrices:path.startsWith("/corporations/")?{name:"Example Industries",ticker:"EXMP",member_count:6,tax_rate:0.1,date_founded:"2008-01-01T00:00:00Z"}:{},request:async(path,character,method,body)=>{if(path==='/characters/affiliation')return {pages:1,data:body.map(id=>({character_id:id,corporation_id:99001234}))};if(path==='/universe/names')return {data:body.map(id=>({id,name:id===99001234?'Example Industries':'Example '+id}))};const type=Number(new URL('https://esi.evetech.net'+path).searchParams.get('type_id'));const sell=type===9848?85000:1500000;return {pages:1,expires:Date.now()+3600000,data:[{type_id:type,location_id:60003760,is_buy_order:false,volume_remain:10000,price:sell},{type_id:type,location_id:60003760,is_buy_order:true,volume_remain:10000,price:sell*0.9}]};}},
 });
+db.prepare("INSERT OR REPLACE INTO service_plugin_settings(plugin,enabled) VALUES('wealth',1)").run();
 if(process.env.PREVIEW_LOGISTICS==='1'){
  db.prepare("INSERT INTO service_plugin_settings(plugin,enabled) VALUES('logistics',1) ON CONFLICT(plugin) DO UPDATE SET enabled=1").run();
  db.prepare('INSERT INTO logistics_settings VALUES(1,?)').run(JSON.stringify({locations:[{name:'Jita IV - Moon 4 - Caldari Navy Assembly Plant',pickup:true,destination:true},{name:'49-0LI - Example Docking Keepstar',pickup:true,destination:true}],maxVolumes:{nullsec:350000,lowsec:350000,empire:350000},pricePerM3:500,collateralPerM3:2000,pricingMode:'isotopes',routes:[{from:'Jita IV - Moon 4 - Caldari Navy Assembly Plant',to:'49-0LI - Example Docking Keepstar',isotopes:10000,isotopePrice:500},{from:'49-0LI - Example Docking Keepstar',to:'Jita IV - Moon 4 - Caldari Navy Assembly Plant',isotopes:8000,isotopePrice:500}]}));
- db.prepare('INSERT INTO public_cache VALUES(?,?,?) ON CONFLICT(path) DO UPDATE SET data=excluded.data,expires=excluded.expires').run('/tools/corp-data/contracts',JSON.stringify({updated:now,contracts:[{contract_id:990001,type:'courier',status:'outstanding',assignee_id:668298004,issuer_id:1000002,title:'Fuel delivery',start_location_id:60003760,end_location_id:1000000000001,volume:320000,reward:160000000,collateral:640000000,date_expired:new Date(now+86400000).toISOString()},{contract_id:990002,type:'courier',status:'in_progress',assignee_id:668298004,issuer_id:1000003,acceptor_id:1000002,title:'Corporation supplies',start_location_id:60003760,end_location_id:1000000000001,volume:85000,reward:42500000,collateral:170000000,date_accepted:new Date(now-3600000).toISOString(),days_to_complete:3}],names:{1000002:'Example Industrial',1000003:'Example Scout'},locations:{60003760:'Jita IV - Moon 4 - Caldari Navy Assembly Plant',1000000000001:'49-0LI - Example Docking Keepstar'}}),now+3600000);
+ db.prepare('INSERT INTO public_cache VALUES(?,?,?) ON CONFLICT(path) DO UPDATE SET data=excluded.data,expires=excluded.expires').run('/tools/corp-data/contracts',JSON.stringify({updated:now,contracts:[{contract_id:990001,type:'courier',status:'outstanding',assignee_id:99001234,issuer_id:1000002,title:'Fuel delivery',start_location_id:60003760,end_location_id:1000000000001,volume:320000,reward:160000000,collateral:640000000,date_expired:new Date(now+86400000).toISOString()},{contract_id:990002,type:'courier',status:'in_progress',assignee_id:99001234,issuer_id:1000003,acceptor_id:1000002,title:'Corporation supplies',start_location_id:60003760,end_location_id:1000000000001,volume:85000,reward:42500000,collateral:170000000,date_accepted:new Date(now-3600000).toISOString(),days_to_complete:3}],names:{1000002:'Example Industrial',1000003:'Example Scout'},locations:{60003760:'Jita IV - Moon 4 - Caldari Navy Assembly Plant',1000000000001:'49-0LI - Example Docking Keepstar'}}),now+3600000);
 }
 {
  db.prepare('INSERT INTO users VALUES(900,2000001,?,0)').run('Example Recruit');
@@ -229,7 +247,7 @@ if(process.env.PREVIEW_LOGISTICS==='1'){
  if(process.env.PREVIEW_INSPECT==='1')db.prepare('INSERT INTO inspections VALUES(?,900)').run(hash('local-preview'));
 }
 if(process.env.PREVIEW_GROUP_MANAGEMENT==='1'){
- const corpGroup=Number(db.prepare("INSERT INTO access_groups(name,icon,description,mode,rules,pages) VALUES('Corp Members','◇','Automatically enrol confirmed corporation members.','auto-enrol',?,'[]')").run(JSON.stringify([{kind:'corporation',id:668298004,name:'Member of Site Corporation'}])).lastInsertRowid);
+ const corpGroup=Number(db.prepare("INSERT INTO access_groups(name,icon,description,mode,rules,pages) VALUES('Corp Members','◇','Automatically enrol confirmed corporation members.','auto-enrol',?,'[]')").run(JSON.stringify([{kind:'corporation',id:99001234,name:'Member of Site Corporation'}])).lastInsertRowid);
  const fleetGroup=Number(db.prepare("INSERT INTO access_groups(name,icon,description,mode,rules,pages) VALUES('Fleet Pilots','◇','Fleet access applications.','approval','[]','[]')").run().lastInsertRowid);
  db.prepare("INSERT INTO group_members VALUES(?,2,'approved')").run(corpGroup);
  db.prepare("INSERT INTO group_members VALUES(?,2,'approved')").run(fleetGroup);
@@ -237,7 +255,7 @@ if(process.env.PREVIEW_GROUP_MANAGEMENT==='1'){
 }
 if(process.env.PREVIEW_GROUPS==='1'){
  const group=db.prepare('INSERT INTO access_groups(name,icon,description,mode,rules,pages) VALUES(?,?,?,?,?,?)'),member=db.prepare('INSERT INTO group_members VALUES(?,1,?)');
- member.run(group.run('Corp Members','◇','Automatically enrolled for confirmed corporation members.','auto-enrol',JSON.stringify([{kind:'corporation',id:668298004,name:'Corporation member'}]),'[]').lastInsertRowid,'approved');
+ member.run(group.run('Corp Members','◇','Automatically enrolled for confirmed corporation members.','auto-enrol',JSON.stringify([{kind:'corporation',id:99001234,name:'Corporation member'}]),'[]').lastInsertRowid,'approved');
  member.run(group.run('Fleet Pilots','△','Fleet access applications.','approval','[]','[]').lastInsertRowid,'pending');
  group.run('Industry Network','⚒','Connect with other builders and share industry resources.','auto','[]','[]');
  group.run('Moon Crew','☾','Coordinate moon operations with the corporation.','auto','[]','[]');

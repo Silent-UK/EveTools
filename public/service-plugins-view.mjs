@@ -103,6 +103,7 @@ export function servicePluginsUI({api,esc,intro,date,num,toast,refresh,account})
     </select></label></div>`:''}
     </form></section>`).join('');
   }
+  if(page==='wealth')return null;
   if(!Object.hasOwn(servicePlugins,page) || !account().service_plugins?.[page]) return null;
   if(page==='timerboard')return timerboard.render();
   const plugin = servicePlugins[page], view = views[page];

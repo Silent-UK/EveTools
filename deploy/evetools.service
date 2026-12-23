@@ -16,6 +16,7 @@ NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true
 PrivateTmp=true
+InaccessiblePaths=-/opt/evetools/repo -/etc/evetools
 ReadWritePaths=/var/lib/evetools
 [Install]
 WantedBy=multi-user.target

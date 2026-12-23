@@ -1,10 +1,11 @@
-export const adminNav=[["admin-installation","⚙","Installation Setup"],["admin-users","♙","Users"],["admin-groups","◇","Group Setup"],["admin-group-management","♙","Group Management"],["admin-links","↗","Links"],["admin-pages","▤","Pages"],["admin-esi","↻","ESI Status"],["admin-corp","▣","Corp ESI"],["admin-whitelist","⚙","Whitelist"],["admin-recruitment","✓","Recruitment Settings"],["admin-plugins","◉","Plugins"],["admin-audit","≡","Audit Log"]];
+export const adminNav=[["admin-installation","⚙","Installation Setup"],["admin-users","♙","Users"],["admin-groups","◇","Group Setup"],["admin-group-management","♙","Group Management"],["admin-links","↗","Links"],["admin-pages","▤","Pages"],["admin-esi","↻","ESI Status"],["admin-corp","▣","Corp ESI"],["admin-whitelist","⚙","Whitelist"],["admin-recruitment","✓","Recruitment Settings"],["admin-plugins","◉","Plugins"],["admin-audit","≡","Audit Log"],["admin-health","◉","System Health"]];
 export const pageIcons=Object.fromEntries([...[
   ["overview", "◈", "Overview"],
   ["characters", "♙", "My Characters"],
   ["skills", "▤", "Skills & Queues"],
   ["clones", "◉", "Clones"],
   ["wallet", "◈", "Wallet"],
+  ["wealth", "◈", "Wealth"],
   ["contracts", "▧", "Contracts"],
   ["standings", "◇", "Standings"],
   ["ratting", "◈", "Ratting"],

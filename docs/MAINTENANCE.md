@@ -2,7 +2,7 @@
 
 ## Validate changes
 
-Use Node.js 24 or newer and Python 3. Install dependencies with `npm ci`; import a CCP JSONL catalogue as described in the setup guide. Run `npm run check` and `npm test`. Tests use fictional local HTTP servers and temporary databases. Test results do not establish live EVE or Discord connectivity. Optional moon merge checks use `python3 scripts/test-merge-moon-surveys.py`.
+Use Node.js 24 or newer and Python 3. Install dependencies with `npm ci`; the catalogue is bundled. To refresh it, use Python 3.11+ and run `python3 scripts/package-sde.py path/to/eve-online-static-data-3857798-jsonl.zip` with the actual build number in the official CCP JSONL archive name. Commit the generated public tables together. Verify the build in System Health. Run `npm run check` and `npm test`. Tests use fictional local HTTP servers and temporary databases. Test results do not establish live EVE or Discord connectivity. Optional moon merge checks use `python3 scripts/test-merge-moon-surveys.py`.
 
 Keep layouts compact and theme-aware. Check server-side access, inspection/recruitment restrictions, snapshot retention during transient failures and the mobile layout for affected views. Do not expose private responses or credentials in logs. Place regressions in the relevant test module.
 
@@ -19,3 +19,7 @@ Keep .env and database backups outside releases and out of Git. Never replace an
 ## Optional data tooling
 
 The in-app moon clipboard importer needs no extra Python packages. The advanced legacy workbook converter `scripts/import-moon-surveys.py` requires `openpyxl` in an isolated Python environment and its expected workbook schema; it is not required for normal installation. The merge utility supports preview before deliberate writes. CCP static-data and fitting rebuild scripts are documented in their source and the fitting guide; do not replace runtime datasets with incomplete imports.
+
+## Building installation packages
+
+After the tests rebuild the fitting source, stage the intended public files and review the index. Run `python3 scripts/release-zip.py dist` from the repository root. This packages tracked installation files, excludes GitHub automation, verifies the embedded source against the index and writes a checksum alongside the ZIP. Validate a clean extraction before publishing. The v1.2.0 workflow is scoped to the original release commit and repository.

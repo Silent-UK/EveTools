@@ -29,6 +29,7 @@ import {usersReviewService} from './lib/users-review.mjs';
 import {discordService,discordRoutes} from './lib/discord.mjs';
 import {discordPublishing} from './lib/discord-publishing.mjs';
 import {recruitmentService,recruitmentRoutes} from './lib/recruitment.mjs';
+import {netAssetValueRoutes} from "./lib/net-asset-value.mjs";
 import {recruitAccount,restrictedRecruitPath,recruitInspectPath,recruitLinksHidden} from './lib/recruitment-store.mjs';
 import {whitelistRoutes} from './lib/whitelist-routes.mjs';
 import {materialRoutes} from './lib/material-routes.mjs';
@@ -52,6 +53,9 @@ import express from "express";
 import helmet from "helmet";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import {withEsiSource} from './lib/esi-limits.mjs';
+import {operationsHealth} from './lib/operations-health.mjs';
+import {isIP} from 'node:net';
 import { readFileSync, realpathSync } from "node:fs";
 import {
   openStore,
@@ -79,7 +83,7 @@ import {
 export function createApp(config) {
   const db = config.db || openStore(config.data),
     installation=installationStore(db,config),
-    cat = config.cat || catalog(config.data),
+    cat = config.cat || catalog(),
     box = cryptoBox(config.key),
     eve = config.eve || eveClient(db, box, config),
     sync = syncService(db, eve, cat),
@@ -98,6 +102,7 @@ export function createApp(config) {
   if(ownerUser&&legacy)db.prepare("INSERT OR IGNORE INTO corp_authorizations VALUES(?,?,?,?,?,?,?,?,?,?)").run(ownerUser.id,legacy.character_id,legacy.character_name,legacy.owner_hash,config.corporationId,legacy.tokens,JSON.stringify(["esi-characters.read_corporation_roles.v1"]),0,legacy.role,0);
   db.exec("CREATE TABLE IF NOT EXISTS inspections(session_id TEXT PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE, target_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE)");
   const app = express();
+  const health=operationsHealth(app,config,db,cat);
   app.disable("x-powered-by");
   app.use(
     helmet({
@@ -123,7 +128,8 @@ export function createApp(config) {
   };
   const rate = new Map();
   app.use("/auth", (req, res, next) => {
-    const ip = req.socket.remoteAddress,
+    const peer=req.socket.remoteAddress,real=req.get('X-Real-IP');
+    const ip = ['127.0.0.1','::1','::ffff:127.0.0.1'].includes(peer)&&isIP(real)?real:peer,
       now = Date.now(),
       r = rate.get(ip);
     if (r && r.until > now) {
@@ -191,7 +197,13 @@ export function createApp(config) {
     req.session={...req.session,user_id:target.id,name:target.name,main_id:target.main_id,admin:0};
     next();
   });
-  app.get("/health", (_req, res) => res.json({ ok: true, version: "1.0.3" }));
+  app.get("/health", (_req,res)=>{
+    try{
+      db.prepare("SELECT id FROM users LIMIT 1").get();
+      if(!cat.type(34))throw Error("Catalogue unavailable");
+      res.json({ok:true,version: "1.2.0",build:health.build});
+    }catch{res.status(503).json({ok:false});}
+  });
   app.use((req,res,next)=>{if(config.corporationId!==installation.read().corporationId&&(req.path.startsWith('/api/corporation')||req.path==='/auth/login'||req.path==='/auth/callback'))return res.status(503).json({error:'Restart Tools to activate the saved corporation identity before connecting or syncing.'});next();});
   app.get("/auth/login", (req, res) => {
     if (!config.client || !config.secret)
@@ -425,7 +437,8 @@ export function createApp(config) {
   sitePageRoutes(app,{db,config});
   discordRoutes(app,{discord,config,audit:(req,action,target)=>installation.audit(req,action,target,'discord')});
   const marketPI=jitaPricing(db,eve,true);
-  const services=servicePluginRoutes(app,{db,config,cat,jitaQuotes:marketPI,contracts:()=>corp.contracts({ttl:300000}),structures:()=>corp.snapshot()});
+  const wealth=netAssetValueRoutes(app,{db,eve,cat,jitaQuotes:marketPI});
+  const services=servicePluginRoutes(app,{db,config,cat,jitaQuotes:ids=>withEsiSource('Buyback',()=>marketPI(ids)),contracts:()=>corp.contracts({ttl:300000}),structures:()=>corp.snapshot()});
   const servicePluginStates=async req=>({...services.pluginStates(req),timerboard:await timerboard.visible(req)});
   db.exec('CREATE TABLE IF NOT EXISTS contributor_groups (kind TEXT PRIMARY KEY, group_id INTEGER NOT NULL REFERENCES access_groups(id) ON DELETE CASCADE)');
   const contributorGroup=db.prepare('SELECT group_id FROM contributor_groups WHERE kind=?');
@@ -461,7 +474,7 @@ export function createApp(config) {
    const snapshot=await corp.projects();
    res.json({...projectsForPilot(snapshot,req.session.main_id),canConnect:isSiteAdmin(req.session,config.owner)||await corp.access(req.session.user_id)});
   });
-  app.get("/api/me", async (req,res)=>{const projects=await projectsAccess(req);const director=req.recruit||req.inspect?.recruitment_only||isSiteAdmin(req.session,config.owner)?false:await corp.access(req.session.user_id),pages=req.recruit||req.inspect?.recruitment_only?[]:grants(db,req.session.user_id).filter(p=>Object.hasOwn(CORPORATE_PAGES,p));res.json({installation:{siteName:config.siteName,corporationId:config.corporationId,corporationName:config.corporationName},pages:visibleSitePages(db,req,config),recruit:Boolean(req.recruit),recruiter:!req.inspect&&recruitment.canReview(req.session),name:req.session.name,main_id:req.session.main_id,srp:srp.available(req),service_plugins:await servicePluginStates(req),inspect:req.inspect||null,admin:isSiteAdmin(req.session,config.owner),owner:req.session.main_id===config.owner,director,corporation:isSiteAdmin(req.session,config.owner)||director||projects||pages.length>0,corporate_pages:isSiteAdmin(req.session,config.owner)||director?Object.keys(CORPORATE_PAGES).filter(page=>page!=='corp-projects'||projects):[...pages.filter(page=>page!=='corp-projects'),...(projects?['corp-projects']:[])],preferences:preferences(db,req.session.user_id),links:recruitLinksHidden(db,req)?[]:db.prepare("SELECT * FROM external_links ORDER BY name").all()});});
+  app.get("/api/me", async (req,res)=>{const projects=await projectsAccess(req);const director=req.recruit||req.inspect?.recruitment_only||isSiteAdmin(req.session,config.owner)?false:await corp.access(req.session.user_id),pages=req.recruit||req.inspect?.recruitment_only?[]:grants(db,req.session.user_id).filter(p=>Object.hasOwn(CORPORATE_PAGES,p));res.json({workspace_revision:db.prepare('SELECT revision FROM workspace_revision WHERE user_id=?').get(req.session.user_id)?.revision||0,installation:{siteName:config.siteName,corporationId:config.corporationId,corporationName:config.corporationName},pages:visibleSitePages(db,req,config),recruit:Boolean(req.recruit),recruiter:!req.inspect&&recruitment.canReview(req.session),name:req.session.name,main_id:req.session.main_id,srp:srp.available(req),service_plugins:await servicePluginStates(req),managed_groups:!req.inspect&&!req.recruit?db.prepare("SELECT group_id FROM group_admins WHERE user_id=?").all(req.session.user_id).map(r=>r.group_id):[],inspect:req.inspect||null,admin:isSiteAdmin(req.session,config.owner),owner:req.session.main_id===config.owner,director,corporation:isSiteAdmin(req.session,config.owner)||director||projects||pages.length>0,corporate_pages:isSiteAdmin(req.session,config.owner)||director?Object.keys(CORPORATE_PAGES).filter(page=>page!=='corp-projects'||projects):[...pages.filter(page=>page!=='corp-projects'),...(projects?['corp-projects']:[])],preferences:preferences(db,req.session.user_id),links:recruitLinksHidden(db,req)?[]:db.prepare("SELECT * FROM external_links ORDER BY name").all()});});
   const calendar=operationCalendar(db,corp);
   async function calendarAccess(req){
    const user=req.session.user_id;
@@ -627,14 +640,16 @@ export function createApp(config) {
   app.get("/api/characters", (req, res) => {
     const {user_id:user,main_id:main}=req.session;
     const rows=db.prepare(`SELECT c.id,c.name,c.reconnect,c.scopes,g.parent_id,
-      sub.expires_on,training.recurring,training.mct_enabled,training.mct_expires_on,j.status AS job,skill.data AS skills,skill.updated AS skills_updated,
-      se.message AS skill_error,json_extract(wallet.data,'$.balance') AS balance
+      sub.expires_on,training.recurring,training.mct_enabled,training.mct_expires_on,j.status AS job,coalesce(sb.data,skill.data) AS skills,skill.updated AS skills_updated,
+      se.message AS skill_error,json_extract(coalesce(wb.data,wallet.data),'$.balance') AS balance
       FROM characters c
       LEFT JOIN character_groups g ON g.character_id=c.id
       LEFT JOIN character_subscriptions sub ON sub.character_id=c.id
       LEFT JOIN character_training_time training ON training.character_id=c.id
       LEFT JOIN character_order o ON o.character_id=c.id
       LEFT JOIN jobs j ON j.character_id=c.id
+      LEFT JOIN snapshot_brief sb ON sb.character_id=c.id AND sb.kind='skills'
+      LEFT JOIN snapshot_brief wb ON wb.character_id=c.id AND wb.kind='wallet'
       LEFT JOIN snapshots skill ON skill.character_id=c.id AND skill.kind='skills'
       LEFT JOIN snapshots wallet ON wallet.character_id=c.id AND wallet.kind='wallet'
       LEFT JOIN sync_errors se ON se.character_id=c.id AND se.kind='skills'
@@ -649,7 +664,7 @@ export function createApp(config) {
     for(const {character_id,...row} of db.prepare("SELECT s.character_id,s.kind,s.updated,s.expires FROM characters c JOIN snapshots s ON s.character_id=c.id WHERE c.user_id=? ORDER BY s.character_id,s.kind").all(user)){
       snapshots.get(character_id).push({...row,sync_enabled:isEnabled(row.kind)});
     }
-    for(const {character_id,...row} of db.prepare("SELECT e.character_id,e.kind,e.message FROM characters c JOIN sync_errors e ON e.character_id=c.id WHERE c.user_id=? ORDER BY e.character_id,e.kind").all(user)){
+    for(const {character_id,...row} of db.prepare("SELECT e.character_id,e.kind,e.message,r.due retry_at FROM characters c JOIN sync_errors e ON e.character_id=c.id LEFT JOIN sync_retries r ON r.character_id=e.character_id AND r.kind=e.kind WHERE c.user_id=? ORDER BY e.character_id,e.kind").all(user)){
       if(isEnabled(row.kind))errors.get(character_id).push(row);
     }
     res.json(rows.map(c=>{
@@ -785,7 +800,8 @@ export function createApp(config) {
   });
   const piRecipes=()=>cat.piRecipes?.()||[];
   const piSettings=user=>({...defaultPISettings(),...JSON.parse(db.prepare("SELECT data FROM pi_settings WHERE user_id=?").get(user)?.data||"null")});
-  const pricePI=jitaPricing(db,eve);
+  // Reuse the same cached and in-flight Jita order book across PI, Buyback and Wealth.
+  const pricePI=async ids=>(await withEsiSource('PI',()=>marketPI(ids))).map(({id,price,updated,error})=>({id,price,updated,...(error?{error}:{})}));
   app.get('/api/mining/refining',async(req,res)=>{
     const saved=db.prepare("SELECT s.data FROM snapshots s JOIN characters c ON c.id=s.character_id WHERE c.user_id=? AND s.kind='mining'").all(req.session.user_id);
     const ids=new Set(saved.flatMap(s=>JSON.parse(s.data).rows.map(r=>r.type_id)));
@@ -797,7 +813,7 @@ export function createApp(config) {
   app.get('/api/pi/market',async(req,res)=>{
     const recipes=piRecipes(),fuelNames=['Coolant','Enriched Uranium','Mechanical Parts','Oxygen','Robotics'];
     const groups=[{name:'Fuel Blocks',description:'PI ingredients used to manufacture fuel blocks.',items:fuelNames.map(name=>({id:cat.named(name),name})).filter(r=>r.id)},...[2,3,4].map(tier=>({name:'P'+tier,items:recipes.filter(r=>r.tier===tier).sort((a,b)=>a.name.localeCompare(b.name)).map(r=>({id:r.id,name:r.name}))}))];
-    const quotes=new Map((await marketPI([...new Set(groups.flatMap(g=>g.items.map(r=>r.id)))])).map(q=>[q.id,q]));
+    const quotes=new Map((await withEsiSource('PI',()=>marketPI([...new Set(groups.flatMap(g=>g.items.map(r=>r.id)))]))).map(q=>[q.id,q]));
     res.json({groups:groups.map(g=>({...g,items:g.items.map(r=>({...r,...quotes.get(r.id)}))}))});
   });
   app.post("/api/pi/settings",(req,res)=>{
@@ -1159,6 +1175,7 @@ export function createApp(config) {
     (SELECT MAX(updated) FROM snapshots WHERE character_id=c.id) AS updated
     FROM characters c JOIN character_buckets b ON b.character_id=c.id LEFT JOIN jobs j ON j.character_id=c.id LEFT JOIN sync_attempts a ON a.character_id=c.id ORDER BY c.name`).all().map(c=>({...c,errors:db.prepare("SELECT kind,message FROM sync_errors WHERE character_id=?").all(c.id)}));
   }
+  app.get("/api/admin/system-health",(req,res)=>req.inspect||req.recruit?res.sendStatus(403):res.json(health.read()));
   app.get("/api/admin/users",(req,res)=>{
     const chars=adminCharacters(),discordEnabled=discord.read().enabled;
     res.json(db.prepare("SELECT u.id,u.name,u.main_id,u.admin,l.last_login,COALESCE(a.last_seen,l.last_login) last_online,a.last_seen FROM users u LEFT JOIN user_logins l ON l.user_id=u.id LEFT JOIN user_activity a ON a.user_id=u.id ORDER BY last_online DESC,u.name COLLATE NOCASE").all().map(u=>({...u,owner:u.main_id===config.owner,admin:u.main_id===config.owner||u.admin===1,recruit:Boolean(recruitAccount(db,u.id)),groups:db.prepare('SELECT g.id,g.name,m.status FROM access_groups g JOIN group_members m ON m.group_id=g.id WHERE m.user_id=? ORDER BY g.name').all(u.id),whitelist:db.prepare('SELECT status,checked,message FROM user_whitelist_reviews WHERE user_id=?').get(u.id)||null,discord:discordEnabled?{enabled:true,connected:Boolean(db.prepare('SELECT 1 FROM discord_accounts WHERE user_id=?').get(u.id))}:null,characters:chars.filter(c=>c.user_id===u.id)})));
@@ -1230,14 +1247,14 @@ export function createApp(config) {
         : message,
     });
   });
-  return { app, db, cat, sync, corp, recruitment, discord, publishing, usersReview, recruitMembership, groupEnrolment, logistics:services.logistics };
+  return { app, db, cat, sync, corp, recruitment, discord, publishing, usersReview, recruitMembership, groupEnrolment, logistics:services.logistics, wealth };
 }
 if (
   process.argv[1] &&
   realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
   const config = runtimeConfig();
-  const { app, sync, corp, recruitment, discord, publishing, usersReview, recruitMembership, groupEnrolment, logistics } = createApp(config);
+  const { app, sync, corp, recruitment, discord, publishing, usersReview, recruitMembership, groupEnrolment, logistics, wealth } = createApp(config);
   app.listen(config.port, "127.0.0.1", () =>
     console.log("Tools listening on " + config.port),
   );
@@ -1253,6 +1270,7 @@ if (
   setInterval(()=>recruitment.tick().catch(()=>console.error("Recruitment sync failed")),3000).unref();
   logistics.tick().catch(()=>console.error('Logistics contract refresh failed'));
   setInterval(()=>logistics.tick().catch(()=>console.error('Logistics contract refresh failed')),60000).unref();
+  setInterval(()=>wealth.tick().catch(()=>console.error('Net asset value refresh failed')),60000).unref();
   sync.schedule();
   corp.schedule();
   setInterval(()=>corp.tickNotifications().catch(()=>console.error("Corporation notification sync failed")),15000).unref();

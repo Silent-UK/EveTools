@@ -1,0 +1,30 @@
+name: Publish EveTools 1.2.0
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-1.2.0.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'Silent-UK/EveTools' && startsWith(github.event.head_commit.message, 'Release EveTools v1.2.0 ')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Package the tested commit
+        run: |
+          git init -q
+          git remote add origin https://github.com/Silent-UK/EveTools.git
+          git fetch --depth=1 origin "$GITHUB_SHA"
+          git checkout --detach "$GITHUB_SHA"
+          python3 scripts/release-zip.py dist
+          cd dist
+          sha256sum -c SHA256SUMS.txt
+      - name: Publish tag, notes and install files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v1.2.0 dist/EveTools-v1.2.0.zip dist/SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "EveTools 1.2.0 | Wealth, fuel planning and group admins" \
+            --notes-file docs/RELEASE-1.2.0.md

@@ -1,0 +1,12 @@
+{
+  "_key": "sde",
+  "buildNumber": 3857798,
+  "releaseDate": "2026-12-17T11:18:34Z",
+  "release": "20261217T111834Z",
+  "sha256": "365d470743838ee91fd78a8361d5db71e675b52b2b250d29cb1e9e5d65633f5e",
+  "counts": {
+    "types": 54147,
+    "schematics": 68,
+    "operations": 3
+  }
+}

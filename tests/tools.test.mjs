@@ -468,7 +468,7 @@ test("PI identifies launchpads and flags factory capacity as estimates", () => {
   assert.equal(result[0].production[0].perHour, 0);
 });
 test("official catalogue resolves an Avatar plan and rejects unknown fitting items", () => {
-  const cat = catalog("data");
+  const cat = catalog();
   try {
     const fit = parseFitting("[Avatar, Test]\nDamage Control II", cat);
     assert.ok(fit.requirements.length > 5);
@@ -812,7 +812,7 @@ test("industry sync requires permission and publishes all blueprint pages atomic
 
 test("fitting view groups modules, loaded charges, drones and cargo",async()=>{
  const {fittingView}=await import("../lib/fitting-view.mjs");
- const cat=catalog("data");
+ const cat=catalog();
  try {
  const fit=fittingView("[Rifter, Test]\nDamage Control II\n[Empty Low slot]\n1MN Afterburner II\n200mm AutoCannon II, EMP S\nSmall Projectile Burst Aerator I\n\nWarrior II x2\nEMP S x1000",cat);
  assert.equal(fit.ship.name,"Rifter");
@@ -1025,7 +1025,7 @@ test('PI programme average sums declining cycles in ESI seconds',()=>{
 });
 
 test('PI combining observes limiting ingredients, intermediate recipes and shared-stock priority',()=>{
- const cat=catalog('data');try{
+ const cat=catalog();try{
  const recipes=cat.piRecipes();
  const result=combinedProduction([{type_id:3689,amount:100},{type_id:9836,amount:90},{type_id:9848,amount:6}],[9848],recipes)[0];
  assert.equal(result.additional,27);assert.equal(result.existing,6);
@@ -2156,7 +2156,7 @@ test('recruits see and apply only to opted-in groups without acquiring corporati
 },fakeCat,{membershipLookup:async id=>({corporation_id:[300,500].includes(id)?999:668298004})}));
 
 test('Auto Enrol is admin configured, verifies the edition corporation, grants without applying and cannot bypass manual rejection',()=>fixture(async({db,user,request,groupEnrolment})=>{
- const owner=user(100,'Owner'),member=user(200,'Silent Uk'),outsider=user(300,'Other Pilot');
+ const owner=user(100,'Owner'),member=user(200,'Example Main'),outsider=user(300,'Other Pilot');
  db.prepare("INSERT INTO login_whitelist_entities(kind,entity_id,name) VALUES('pilot',300,'Other Pilot')").run();
  const body={name:'Corp Members',description:'Confirmed corp members',icon:'◇',mode:'auto-enrol',rules:[{kind:'corporation',id:123}],pages:['corp-moons']};
  assert.equal((await request('/api/admin/groups',{session:member.session,method:'POST',body})).status,403);
@@ -2168,7 +2168,7 @@ test('Auto Enrol is admin configured, verifies the edition corporation, grants w
  assert.equal((await request('/api/admin/groups/'+group.id+'/member',{session:owner.session,method:'POST',body:{user_id:member.uid,status:'rejected'}})).status,200);
  assert.equal((await request('/api/groups/'+group.id+'/apply',{session:member.session,method:'POST',body:{}})).status,403);
  assert.ok(!(await(await request('/api/me',{session:member.session})).json()).corporate_pages.includes('corp-moons'));
- const list=await(await request('/api/admin/groups',{session:owner.session})).json();assert.ok(list.requests.some(r=>r.name==='Silent Uk'&&JSON.parse(r.pilot_names).includes('Silent Uk')));
+ const list=await(await request('/api/admin/groups',{session:owner.session})).json();assert.ok(list.requests.some(r=>r.name==='Example Main'&&JSON.parse(r.pilot_names).includes('Example Main')));
  assert.equal((await request('/api/admin/groups/'+group.id+'/member',{session:owner.session,method:'POST',body:{user_id:member.uid,status:'approved'}})).status,200);
  assert.ok((await(await request('/api/me',{session:member.session})).json()).corporate_pages.includes('corp-moons'));
 },fakeCat,{membershipLookup:async id=>({corporation_id:id===300?999:668298004})}));
@@ -3102,7 +3102,7 @@ test('Installation Setup has a personal visibility toggle while Users stays visi
  assert.equal((await(await request('/api/me',{session:other.session})).json()).preferences['admin-installation'],undefined);
  assert.equal((await request('/api/admin/installation',{session:owner.session})).status,200);
  assert.equal((await request('/api/settings',{session:owner.session,method:'POST',body:{'admin-users':false}})).status,400);
- const {adminNav}=await import('../public/settings-options.mjs');assert.equal(adminNav.at(-1)[0],'admin-audit');
+ const {adminNav}=await import('../public/settings-options.mjs');assert.deepEqual(adminNav.slice(-2).map(([id])=>id),['admin-audit','admin-health']);
 }));
 
 
@@ -3113,7 +3113,7 @@ test('announcement visibility moves to corporation settings without widening pub
  const other=await(await request('/api/settings',{session:member.session})).json();assert.equal(other.corporate_pages['admin-announcements'],undefined);
  assert.equal((await request('/api/admin/announcements',{session:member.session})).status,403);
  assert.equal((await request('/api/settings',{session:owner.session,method:'POST',body:{'admin-announcements':false}})).status,200);
- const {adminNav}=await import('../public/settings-options.mjs');assert.ok(!adminNav.some(([id])=>id==='admin-announcements'));assert.equal(adminNav.at(-1)[0],'admin-audit');
+ const {adminNav}=await import('../public/settings-options.mjs');assert.ok(!adminNav.some(([id])=>id==='admin-announcements'));assert.deepEqual(adminNav.slice(-2).map(([id])=>id),['admin-audit','admin-health']);
 }));
 
 

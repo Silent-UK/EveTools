@@ -1,6 +1,6 @@
 import {corporationWalletController} from './corporation-wallet.mjs';
 import {moonGooView} from './moon-goo-view.mjs';
-import {corpPages,csv,DAY,matches,inDates,validateDates,expiry,marketOrders,filterMembers,memberBand,stockAt,runway,structureReasons,fuelPlan,transferRow} from './corp-workspace-model.mjs';
+import {corpPages,csv,DAY,matches,inDates,validateDates,expiry,marketOrders,filterMembers,memberBand,stockAt,runway,fuelMeter,structureReasons,fuelPlan,transferRow} from './corp-workspace-model.mjs';
 import {walletRows,walletBreakdown} from './wallet-view.mjs';
 import {filterContracts,contractPreferences} from './contracts-model.mjs';
 import {contractsView,contractRows} from './contracts-view.mjs';
@@ -218,13 +218,20 @@ export function corporationWorkspace({api,intro,context,refresh,toast}){
    detail:`<tr class="cw-fitting-row"><td colspan="5"><div class="cw-fitting-content" id="${detailId}">${content}</div></td></tr>`
   };
  }
+ function fuelBar(s,kind='fuel'){
+  const {stock,days,fill,tone}=fuelMeter(s,kind),label=kind==='gas'?'Gas':'Fuel';
+  const hours=Number.isFinite(s.inventory_at)?Math.max(0,Math.floor((Date.now()-s.inventory_at)/3600000)):null;
+  const source=kind==='fuel'&&s.kind==='Structure'&&Number.isFinite(Date.parse(s.fuel_expires))?'ESI expiry':'Estimated';
+  const note=days==null?((kind==='gas'?s.gas_rate:s.rate)===0?'No consumption':'Unknown rate'):days<=0?'Depleted':source+' · '+utc(Date.now()+days*86400000);
+  return `<div class="cw-fuel-meter"><div class="cw-fuel-values"><strong>${label} · ${stock==null?'Unknown':num(stock)}</strong><span>${days==null?'Unknown runway':num(days)+' days'}</span></div>${fill==null?'<div class="cw-fuel-unknown">Runway unavailable</div>':`<meter class="cw-fuel-track ${tone}" min="0" max="30" value="${fill}" aria-label="${label} runway, ${num(days)} days, 30-day scale" title="${num(days)} days remaining (30-day scale)"></meter>`}<small>${esc(note)}</small><small class="${hours==null||hours>=24?'cw-warning':''}">${hours==null?'Inventory age unknown':(hours>=24?'Stale · ':'')+'Inventory '+hours+'h ago'}</small></div>`;
+ }
  function structureTable(rows,moon=false,section="all"){
   if(moon)
-   return table(['Structure / system','Region','State','Timer · UTC','Fuel stock / days','Gas stock / days',moon?'Stored value · ISK':'Services'],rows.map(s=>td(structureIdentity(s,true),esc(s.region||'Unknown'),esc(moon?s.mining:text(s.state))+(structureReasons(s).length?'<small class="cw-warning">'+esc(structureReasons(s).join(' · '))+'</small>':''),s.timer?utc(s.timer):'—',num(stockAt(s))+'<small>'+num(runway(s))+' days</small>',s.kind==='Moon Drill'?num(stockAt(s,'gas'))+'<small>'+num(runway(s,'gas'))+' days</small>':'—',moon?num(s.total_value):esc((s.services||[]).map(v=>v.name+' · '+v.state).join(', ')||'Not reported'))));
+   return table(['Structure / system','Region','State','Timer · UTC','Fuel stock / days','Gas stock / days',moon?'Stored value · ISK':'Services'],rows.map(s=>td(structureIdentity(s,true),esc(s.region||'Unknown'),esc(moon?s.mining:text(s.state))+(structureReasons(s).length?'<small class="cw-warning">'+esc(structureReasons(s).join(' · '))+'</small>':''),s.timer?utc(s.timer):'—',fuelBar(s),s.kind==='Moon Drill'?fuelBar(s,'gas'):'—',moon?num(s.total_value):esc((s.services||[]).map(v=>v.name+' · '+v.state).join(', ')||'Not reported'))));
   return `<div class="cw-structures-table">${table(['Structure / system','Region','State','Fuel stock / days','Services'],rows.map((s,index)=>{
    const reasons=structureReasons(s);
-   const fuel=`<strong>${num(stockAt(s))}</strong><small>${num(runway(s))} days</small>`;
-   const gas=s.kind==='Moon Drill'?`<small class="cw-drill-gas">Gas ${num(stockAt(s,'gas'))} · ${num(runway(s,'gas'))} days</small>`:'';
+   const fuel=fuelBar(s);
+   const gas=s.kind==='Moon Drill'?fuelBar(s,'gas'):'';
    const state=`<span class="cw-structure-state${reasons.length?' cw-warning':''}">${esc(text(s.state))}</span>${reasons.length?'<small class="cw-warning">'+esc(reasons.join(' · '))+'</small>':''}`;
    const fitting=structureFitting(s,'cw-fitting-'+section+'-'+index);
    return td(fitting.identity,esc(s.region||'Unknown'),state,fuel+gas,esc((s.services||[]).map(v=>v.name+' · '+v.state).join(', ')||'Not reported'))+fitting.detail;
@@ -238,7 +245,7 @@ export function corporationWorkspace({api,intro,context,refresh,toast}){
   setExport(['Structure','System','Region','Type','State','Mining','Timer UTC','Fuel blocks','Fuel days','Gas','Gas days','Inventory UTC'],rows.map(s=>[s.name,s.system,s.region,s.type_name,s.state,s.mining,s.timer,stockAt(s),runway(s),stockAt(s,'gas'),runway(s,'gas'),utc(s.inventory_at)]));
   const plan=fuelPlan(rows,Number(f.days)||7);fuelText=plan.items.map(r=>r.name+'\t'+r.quantity).join('\n');copyText=fuelText;
   const attention=eligible.filter(s=>structureReasons(s).length);
-  const fields=input('q','Search')+pick('region','Region',options(eligible,'region'))+(moon?pick('system','System',options(eligible,'system'))+pick('state','Harvesting',[['','All'],['online','Harvesting'],['offline','Not harvesting'],['unknown','Unknown']]):pick('kind','Type',options(eligible,'kind'))+check('attention','Needs attention'))+pick('sort','Sort',moon?[['value','Production value · highest'],['runway','Fuel / gas · lowest'],['name','Name']]:[['runway','Fuel / gas · lowest'],['name','Name']])+pick('days','Fuel planning',[['7','7 days'],['30','30 days']]);
+  const fields=input('q','Search')+pick('region','Region',options(eligible,'region'))+(moon?pick('system','System',options(eligible,'system'))+pick('state','Harvesting',[['','All'],['online','Harvesting'],['offline','Not harvesting'],['unknown','Unknown']]):pick('kind','Type',options(eligible,'kind'))+check('attention','Needs attention'))+pick('sort','Sort',moon?[['value','Production value · highest'],['runway','Fuel / gas · lowest'],['name','Name']]:[['runway','Fuel / gas · lowest'],['name','Name']])+pick('days','Fuel planning',[['7','7 days'],['30','30 days'],['60','60 days'],['90','90 days']]);
   let body=pageStart(moon?'Moon Mining':'Structures',moon?'Production, extraction schedules and collections by region. Estimates exclude operating costs.':'Operational status, fuel runway and saved citadel fittings.',{...d,error:d.job?.error})+
    (moon?moonExtractions({...d.extractions,rows:(d.extractions?.rows||[]).filter(e=>{const s=(d.refineries||[]).find(s=>s.id===e.structure_id);return s&&matches(f.q,s.name,s.system)&&(!f.region||s.region===f.region)&&(!f.system||s.system===f.system);})},d.refineries||[]):'')+
    (attention.length?details('Attention Required · '+attention.length,structureTable(attention,moon,"attention"),true):'')+toolbar(fields,{copy:true,groups:true})+

@@ -37,3 +37,10 @@ Unlinking an alt immediately removes its credentials, queued jobs, shares and ac
 Audit Log supports searches by actor/target, event type and From/To EVE dates (UTC; To includes the whole day). Direct interaction produces at most one activity event per account every ten minutes. Background page refreshes do not create activity events. ESI issues and recoveries are recorded as transitions without upstream error text, tokens or request bodies. Earlier audit rows remain available under Other changes.
 
 Corporation Standings separates NPC standings from corporation contact standings. To show corporation/alliance contacts, reconnect Corporation ESI with `esi-corporations.read_contacts.v1` after enabling that scope on the EVE developer application. This permission is requested only by the explicit standings reconnect; ordinary sign-ins keep their existing scope set. Saved NPC and contact rows remain visible with an error notice during temporary failures or missing authorization. Faction logos use the supported corporation image route. Contract tabs open on Corporation, and request Alliance rows/enrichment only when selected.
+
+
+### Delegated group admins
+
+In **Admin → Group Setup**, choose the registered accounts (main or linked characters shown together) in Group admins. Multiple administrators can be assigned. They receive a **Manage Groups** entry under Management, can see only their assigned groups and existing applications/members, and can approve, reject or revoke those memberships. Group admins cannot assign other group admins, edit group permissions, approve themselves or acquire site admin rights. Restricted eligibility checks still apply.
+
+Set application, member and linked-character permissions per group. Alt search defaults to off. System Health is at the bottom of Admin, below Audit Log. Enable the optional [Wealth plugin](WEALTH.md) under Admin → Plugins.
