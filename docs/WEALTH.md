@@ -2,6 +2,12 @@
 
 **Wealth** (sidebar, under Wallet) values everything your linked pilots own at Jita prices and keeps hourly history for 14 days, then one point per day. The headline also appears as a **Net Asset Value** card on Overview, with the change since the last saved day and a link to Wealth. Pilots can hide the page (and the card) from **Settings → My Characters**.
 
+## First valuation
+
+A site admin enables **Wealth** under [Admin → Plugins](PLUGINS.md). Let each pilot complete an assets and wallet sync. Open **My Characters → Wealth** and allow the first price lookup to finish. Use **By component** to investigate a change. Hiding alts in the table keeps their value in the total. A roster change can make earlier totals hard to compare.
+
+If a high-value stack has unverified volume, it counts in full until the volume check completes. Review the coverage notice before treating that total as immediately realisable ISK. Disabling the plugin hides both views and pauses background valuations. Existing history is retained.
+
 ## What is counted
 
 | Component | Source | Valued at |
@@ -48,6 +54,7 @@ The **Corporations** section lists every player corporation your linked pilots a
 | Contracts | Goods in outstanding item exchanges and auctions the corporation issued, at item value, and collateral on couriers it accepted and is still hauling, as ISK. Item lists are read up to 50 per refresh; until all are read the valuation is incomplete | Corporation contract access (the contract scope) | 1 hour |
 
 Included corporations appear as their own rows under **By character**. A switched-on value that none of your pilots can read is shown as **Unavailable** with the reason, in the Corporations section and in the corporation's row, and the page says the total leaves it out. It is never shown as 0. Missing permission does not stop history points; a failed read does: a temporary outage can reuse that pilot’s saved copy, but access denials discard it, otherwise the value is Unavailable, and that hour's history point is not saved.
+
 ## Data and refresh
 
 The page needs each pilot's assets and wallet snapshot. Market orders, contracts, industry and clones are added when those snapshots exist; hiding the Market or Industry page pauses those syncs, and a failed sync is reported with the previous data retained. A valuation is reused for 15 minutes or until a pilot sync saves newer data; **Refresh now** recalculates at once. In the background, the server also values each user (with the page not hidden) about once an hour.
@@ -57,4 +64,4 @@ The page needs each pilot's assets and wallet snapshot. Market orders, contracts
 Each complete valuation saves a history point: hourly for the last 14 days, then the last point of each day. The graph shows the total, or **By component** stacks wallets, items, ships, sell orders, escrow, contracts and production. No point is saved when any pilot lacks assets or wallet data, a sync failed, a price read failed, or an open contract's items are still loading, so a partial read never draws a false dip. Inspecting another account does not write history, and the page is hidden during inspection.
 
 
-Enable Wealth in **Admin → Plugins** before use. Disabling it hides the page and overview card and pauses valuation ticks; existing history is retained.
+See also [ESI diagnostics](ESI_DIAGNOSTICS.md) and [wallet accounting](WALLET.md).

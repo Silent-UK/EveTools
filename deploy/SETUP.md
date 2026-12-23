@@ -2,11 +2,13 @@
 
 These instructions use Debian/Ubuntu-style packages, systemd and Nginx. Replace `tools.example.com` with your domain. EveTools is a single-corporation installation: give another corporation a separate database, encryption key and hosting configuration.
 
+Already running EveTools? Use the [upgrade guide](../docs/UPGRADING.md) to preserve your database, identity and keys. For a new site, review [security](../docs/SECURITY.md) before enabling sign-in.
+
 ## 1. Host requirements
 
 - A Linux host with Node.js **24 or newer**, npm, Python 3, Git, curl, Nginx, Certbot and the Python Nginx Certbot plugin.
 - A domain whose DNS points to the host, with inbound HTTP/HTTPS available. Keep application port 3014 on loopback.
-- Egress to EVE SSO, ESI, CCP static data, GitHub and npm; Discord and linked public sources when used.
+- Allow outbound access to EVE SSO, ESI and npm, plus GitHub for Git updates and any services you enable. The installer includes CCP static data.
 - Enough disk space for CCP static data/catalogue, private snapshots, backups, dependencies and releases. Usage depends on connected pilots and scope of data; no public-hosting capacity benchmark is claimed.
 
 Install Node from your chosen official/distribution-supported source. The service template expects `/usr/bin/node`; change ExecStart if your supported system-wide installation is elsewhere. Do not use a user-shell-only version manager for this service.
@@ -25,7 +27,9 @@ sudo install -d -o evetools -g evetools -m 700 /var/lib/evetools
 sudo install -d -o root -g evetools -m 750 /etc/evetools
 ```
 
-Choose **one** source. For the full ZIP, start in the folder containing the release ZIP and SHA256SUMS.txt. Use a new, empty repo directory. The local Git snapshot lets the deployer validate the exact downloaded files.
+### Option A — full ZIP
+
+Download both files from the [1.2.0 release](https://github.com/Silent-UK/EveTools/releases/tag/v1.2.0). Choose **one** source. For the full ZIP, start in the folder containing the release ZIP and SHA256SUMS.txt. Use a new, empty repo directory. The local Git snapshot lets the deployer validate the exact downloaded files.
 
 ```sh
 sha256sum -c SHA256SUMS.txt
@@ -38,11 +42,12 @@ sudo -u evetools git add -- .
 sudo -u evetools git -c user.name=EveTools -c user.email=install@localhost commit -m 'EveTools v1.2.0'
 ```
 
-Alternatively, use GitHub to track future updates.
+### Option B — Git checkout
+
+Clone the current main branch to follow updates. To install the exact published version instead, add `--branch v1.2.0` after `git clone` and keep automatic deployments disabled.
 
 ```sh
 sudo -u evetools git clone https://github.com/Silent-UK/EveTools.git /opt/evetools/repo
-
 ```
 
 ## 2. Register your EVE developer application
@@ -64,6 +69,8 @@ sudo -u evetools node --input-type=module -e "import {SCOPES} from './lib/eve.mj
 Normal login includes personal and corporation scopes. Roles and server permission checks still govern their use. Projects has a separate optional connection and `esi-corporations.read_projects.v1`; enable it too if you will use Corporation Projects. Adding scopes later requires affected pilots to reconnect. The PI scope has `manage_planets` in its name; EveTools reads planetary data. Save your Client ID and Client Secret privately.
 
 ## 3. Configure your installation
+
+**Fresh installation only.** The first command replaces an existing environment file. For upgrades, keep the existing file and key.
 
 ```sh
 sudo install -o root -g evetools -m 640 /opt/evetools/repo/.env.example /etc/evetools/evetools.env
@@ -132,7 +139,7 @@ Only test production sign-in after HTTPS works. Keep the EVE callback and BASE_U
 3. Connect corporation access with an eligible CEO/director and wait for initial sync. Scope changes require reconnecting. Projects may need its separate connection. See **Admin → Corp ESI** and **ESI Status** for diagnostics.
 4. Check **Admin → Whitelist**. A fresh installation allows its own configured corporation only. Add other corporations, alliances or pilots deliberately.
 5. Create/configure groups and permissions. Starter groups do not automatically grant privileged pages. Configure recruitment before sharing its application link.
-6. Enable optional plugins under **Admin → Plugins**. Configure SRP reviewers, Buyback, Logistics routes/rates and the approval-based Logistics group, and Timerboard visibility as needed.
+6. Choose [optional plugins](../docs/PLUGINS.md) under **Admin → Plugins**. Enable Wealth to show the Overview valuation and personal history. Configure SRP reviewers, Buyback, Logistics routes/rates and the approval-based Logistics group, and Timerboard visibility as needed.
 7. For Discord, create your own bot/app and follow [Discord setup](../docs/DISCORD.md). The callback is `https://tools.example.com/auth/discord/callback`. Role management can remain off; configure channels under Notifications/Timerboard. Server Members Intent is needed for pilot scans.
 8. Link an alt, allow sync to finish, and compare representative skills, fuel/timers and access against EVE. An absent scope or unavailable API should be labelled rather than assumed to be zero.
 
@@ -140,7 +147,7 @@ Once live corporation connections or snapshots exist, corporation identity is lo
 
 ## 8. Updates, backups and recovery
 
-**Upgrading from 1.0.x** — take a verified backup before starting. Keep the existing environment, SSO settings and database. Stop the optional deploy timer during the upgrade. Create the `evetools-build` user from step 1 if missing. For a Git installation, fetch and fast-forward the checkout, review the deployment changes, then repeat step 5, including installing the new script and unit files. Merge the three `X-Real-IP` overrides and callback log exclusions into the active HTTPS configuration, preserving your domain and TLS settings. Check `sudo nginx -t` and reload Nginx. Verify the release with `/health` and Admin → System Health.
+**Upgrading from 1.0.x** — take a verified backup before starting. Keep the existing environment, SSO settings and database. Stop the optional deploy timer during the upgrade. Create the `evetools-build` user from step 1 if missing. Follow the [Git or ZIP upgrade steps](../docs/UPGRADING.md), including installation of the new script and unit files. Merge the three `X-Real-IP` overrides and callback log exclusions into the active HTTPS configuration, preserving your domain and TLS settings. Check `sudo nginx -t` and reload Nginx. Verify the release with `/health` and Admin → System Health.
 
 For a ZIP installation, use a new empty checkout for each updated ZIP, retaining the old checkout elsewhere. Repeat the ZIP snapshot commands and step 5. Use `--local` and leave the Git update timer disabled. Do not repeat step 3 or overwrite your environment file.
 
@@ -160,28 +167,32 @@ Back up the private database with SQLite's backup facility for a consistent live
 
 ```sh
 sudo install -d -o root -g root -m 700 /var/backups/evetools
-sudo sqlite3 /var/lib/evetools/tools.sqlite ".backup '/var/backups/evetools/tools.sqlite'"
-sudo chmod 600 /var/backups/evetools/tools.sqlite
+backup=$(sudo mktemp /var/backups/evetools/manual-XXXXXXXX.sqlite)
+sudo sqlite3 -readonly /var/lib/evetools/tools.sqlite ".backup '$backup'" &&
+  sudo sqlite3 -readonly "$backup" 'PRAGMA integrity_check; PRAGMA foreign_key_check; SELECT count(*) FROM users;'
+printf 'Backup path %s\n' "$backup"
 ```
+
+Expect `ok`, no foreign key violations and the expected user count. Stop if any command fails or the count is unexpected. This manual backup is unencrypted and does not set the nightly verification marker.
 
 Also back up `/etc/evetools/evetools.env` securely and separately: losing the encryption key makes stored EVE/Discord tokens unreadable. Do not print or upload it. Retain timestamped backups according to your policy. Uploaded group images and member records are in the database; the catalogue can be reproduced from CCP SDE.
 
-Application rollback is not database rollback. Review schema compatibility before pointing `current` at an old release. Restore a database only from a deliberate verified backup, with the service stopped and its original encryption key available. To update SDE, import into a staging data directory, validate it, stop the service and replace the catalogue while retaining the old copy, then restart. Never run the fictional preview process on the VPS.
+Application rollback is not database rollback. Review schema compatibility before pointing `current` at an old release. Restore a database only from a deliberate verified backup, with the service stopped and its original encryption key available. The service reads the catalogue shipped with the release. Replacing a local `catalog.sqlite` has no effect. Maintainers can [rebuild the public tables](../docs/MAINTENANCE.md#validate-changes) together before packaging. Never run the fictional preview process on the VPS.
 
-## Optional corporation contact standings (1.0.2)
+## Optional corporation contact standings
 
 To populate corporation/alliance contact standings, enable `esi-corporations.read_contacts.v1` on your EVE developer application, then use Reconnect Corporation ESI on Corporation Standings. This is an explicit optional corporation reconnect; normal sign-ins keep the existing scope set. Existing contacts grants are preserved on later corporation reconnects. NPC standings stay available without the new scope. Back up the database and original encryption key before applying an update; removal archives and typed audit tables migrate automatically.
 
 ## 9. Optional nightly backup and restore checks
 
-After a successful start, run these commands once. The timer runs at 03:15 UTC. Store a separate, secure copy of the backup key and your application environment away from this host. The database backup excludes uploads, the environment and other files. Copy those separately.
+After a successful start, run these commands once. The timer runs at 03:15 UTC. Store a separate, secure copy of the backup key and your application environment away from this host. The backup includes database records such as group images. Copy any files stored outside SQLite, including the environment, separately.
 
 ```sh
 cd /opt/evetools/repo
 sudo bash -ec 'umask 077; set -C; test -e /etc/evetools/backup.key || head -c 32 /dev/urandom > /etc/evetools/backup.key'
 sudo install -D -m 644 deploy/restore.mjs /usr/local/lib/evetools-restore.mjs
 sudo install -m 755 deploy/backup.sh /usr/local/bin/evetools-backup
-sudo install -m 644 deploy/evetools-backup.{service,timer} /etc/systemd/system/
+sudo install -m 644 deploy/evetools-backup.service deploy/evetools-backup.timer /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl start evetools-backup.service
 sudo systemctl enable --now evetools-backup.timer

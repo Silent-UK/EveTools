@@ -1,10 +1,10 @@
 # Recruitment review
 
-Available from v0.32.0. Configure recruitment references in Admin > Recruitment Settings after updating.
+Configure references under **Admin → Recruitment Settings** before sharing the application link. Review the default alliance list for your own corporation. Recruitment references are separate from the login whitelist.
 
 - Share `/Recruit` for EVE SSO signup. The consent notice covers inspection of connected pilots. Existing OAuth scopes are used; public combat killmail references do not require an additional private killmail scope.
-- Non-member applicants start on Overview, where they can connect additional mains, link alts to each main, change those links and sync their own pilots. My Characters and Application remain available. Recruitment signup does not grant ordinary member access, group applications or corporation access.
-- Management > Recruitment is available to site admins or approved groups granted the Recruitment management permission in Admin > Groups.
+- Non-member applicants start on Overview, where they can connect additional mains, link alts to each main, change those links and sync their own pilots. My Characters and Application remain available. Recruits can apply to groups marked **Visible to recruits**. Membership grants stay locked until normal membership is confirmed. See [Permissions](PERMISSIONS.md).
+- Management > Recruitment is available to site admins or approved groups granted the Recruitment management permission in Admin → Group Setup.
 - Delegated recruiters can inspect applicants, read applicant-owned character data, mail and contacts, and use Pilot Check / Pilot Combat. They cannot inspect ordinary member accounts, inherit an applicant's corporation permissions, read global shared libraries, or modify data while inspecting. Admin inspection keeps its existing wider permissions.
 - When the login pilot joins a whitelisted corporation (or otherwise meets normal membership rules), signing in again refreshes membership and opens the main site using the same account, connected pilots, snapshots and main/alt links. No migration or duplicate signup is needed. Corporation management still requires its normal permissions.
 - Application decisions and staff notes are private to authorised reviewers. Acceptance records a decision; it does not bypass the normal login whitelist.

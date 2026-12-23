@@ -12,9 +12,11 @@ Align the version in package.json, package-lock.json, public/app.js and server.m
 
 ## Installation updates
 
+Follow the [upgrade and rollback guide](UPGRADING.md) for a pinned version or ZIP snapshot. Only run the unpinned command below when you intend to deploy the latest main branch.
+
 Operators should review release notes and back up the database plus encryption key before updating. The supplied `deploy/update.sh` validates a separate release before switching the current symlink and restarting the service; it rolls back application files if startup health fails. It does not reverse database migrations. Use `sudo /usr/local/bin/evetools-deploy` for a deliberate update. The optional timer is disabled unless an operator explicitly enables it.
 
-Keep .env and database backups outside releases and out of Git. Never replace an existing encryption key to troubleshoot a login failure. Preserve saved ESI snapshots on API outages. See deploy/SETUP.md for backup and recovery steps.
+Keep .env and database backups outside releases and out of Git. Never replace an existing encryption key to troubleshoot a login failure. Preserve saved ESI snapshots on API outages. See [Setup](../deploy/SETUP.md) for backup and recovery steps.
 
 ## Optional data tooling
 
@@ -22,4 +24,4 @@ The in-app moon clipboard importer needs no extra Python packages. The advanced 
 
 ## Building installation packages
 
-After the tests rebuild the fitting source, stage the intended public files and review the index. Run `python3 scripts/release-zip.py dist` from the repository root. This packages tracked installation files, excludes GitHub automation, verifies the embedded source against the index and writes a checksum alongside the ZIP. Validate a clean extraction before publishing. The v1.2.0 workflow is scoped to the original release commit and repository.
+After the tests rebuild the fitting source, stage the intended public files and review the index. Run `python3 scripts/release-zip.py dist` from the repository root. This packages tracked installation files, excludes GitHub automation, verifies the embedded source against the index and writes a checksum alongside the ZIP. Validate a clean extraction before publishing. The v1.2.0 workflow checks the original repository, main branch, changed workflow path and release message prefix. Use a new version for future releases. Keep published archives and their checksums stable.

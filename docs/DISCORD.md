@@ -1,13 +1,13 @@
 # Discord integration
 
-Configure Admin > Discord separately for each EveTools installation. Do not share credentials between installations. No separate bot process or Gateway connection is needed. Enable Server Members Intent in the Discord Developer Portal if you use the optional Sync Pilots name scan. A successful Test Connection means the REST API credentials/server permissions work; the bot can appear offline in Discord.
+Configure Admin → Plugins → Configure Discord separately for each EveTools installation. Do not share credentials between installations. No separate bot process or Gateway connection is needed. Enable Server Members Intent in the Discord Developer Portal if you use the optional Sync Pilots name scan. A successful Test Connection means the REST API credentials/server permissions work; the bot can appear offline in Discord.
 
 1. Create an application at https://discord.com/developers/applications. Copy Application ID and OAuth2 Client Secret. Create/reset the Bot Token under Bot. Keep secrets private.
-2. Enable Discord Developer Mode (User Settings > Advanced), then Copy Server ID from the intended server. Enter all four values in Admin > Discord.
+2. Enable Discord Developer Mode (User Settings > Advanced), then Copy Server ID from the intended server. Enter all four values in Admin → Plugins → Configure Discord.
 3. Add the exact callback shown on that page under OAuth2 > Redirects, then save it in Discord.
 4. Enable the integration and save. Use the generated Invite Bot link with the bot scope. Manage Roles is needed only when role management is enabled; it can remain off while you test notifications. Enable Guild Install under Installation if required.
 5. In Server Settings > Roles, move the bot above the roles Tools will manage. Do not grant it Administrator. Run Test Connection. The setup notice can then be hidden; instructions remain expandable and reappear after credential changes.
-6. Under Admin > Groups, optionally paste a Discord Role ID (right-click a role > Copy Role ID). Blank means no Discord role. Mapped roles must be unmanaged, below the bot and cannot grant Administrator, Manage Server or Manage Roles.
+6. Under Admin → Group Setup, optionally paste a Discord Role ID (right-click a role > Copy Role ID). Blank means no Discord role. Mapped roles must be unmanaged, below the bot and cannot grant Administrator, Manage Server or Manage Roles.
 7. Players join the Discord server themselves, then link their Discord account in Tools > Settings. OAuth requests identify only. No email, message access or auto-join scope is used.
 
 Approved site Group membership grants the mapped role; pending/rejected membership does not. Restricted membership rechecks the same requirements as site access. Removing a mapping/group/membership removes roles managed by Tools. Shared roles stay while another approved Group requires them. The bot owns the mapped roles, including a mapped role the player already had; do not map unrelated manually maintained roles. Other roles are never changed.
@@ -42,7 +42,7 @@ old data; a confirmed departure removes the account from corporation sharing.
 
 ## Structure Anchoring notifications
 
-In **Admin > Discord > Notifications**, enable **Structure Anchoring** and set its
+In **Admin → Plugins → Configure Discord > Notifications**, enable **Structure Anchoring** and set its
 Channel ID. This is independent of Structure Attacked, Structure Reinforced and
 the Discord Timerboard. It is off by default. Alerts use saved corporation
 anchoring timers (moon drill notifications/calendar data and structure snapshots
@@ -55,7 +55,7 @@ required.
 
 ## Moon readiness and fracture
 
-**Admin > Discord > Notifications** has two independent options, off by default:
+**Admin → Plugins → Configure Discord > Notifications** has two independent options, off by default:
 **Moon Ready to Fracture** and **Moon Fractured**. Each accepts its own Channel ID.
 The former uses `MoonminingExtractionFinished`; the latter uses
 `MoonminingLaserFired` and `MoonminingAutomaticFracture` and labels the cause.
@@ -111,7 +111,7 @@ required. In-game notification availability and ESI sync/cache timing still appl
 
 ## Tower under attack
 
-Enable **Tower under attack** and its Channel ID after **Moon Fractured** in Admin > Discord > Notifications. It is independent of Structure Attacked and off by default. POS attacks use the dedicated destination; existing citadel and other structure attacks retain their existing setting.
+Enable **Tower under attack** and its Channel ID after **Moon Fractured** in Admin → Plugins → Configure Discord > Notifications. It is independent of Structure Attacked and off by default. POS attacks use the dedicated destination; existing citadel and other structure attacks retain their existing setting.
 
 The corporation notification sync now accepts native `TowerAlertMsg` data identified by moon, solar system and tower type, without requiring a structure ID that may not be present. Matching POS snapshots and public universe lookups provide names where available. A single compact embed shows the tower icon/type, moon/system, reported time and available shield/armour/hull percentages; missing health values remain unknown.
 

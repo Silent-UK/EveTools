@@ -1,83 +1,60 @@
 # EveTools
 
-**Your pilots. Your corporation. One command centre.**
+[![Release 1.2.0](https://img.shields.io/badge/release-1.2.0-7357cc)](https://github.com/Silent-UK/EveTools/releases/tag/v1.2.0)
+[![Node.js 24+](https://img.shields.io/badge/Node.js-24%2B-317849)](deploy/SETUP.md)
+[![Licence AGPL-3.0-only](https://img.shields.io/badge/licence-AGPL--3.0--only-375982)](LICENSE)
 
-EveTools is a self-hosted EVE Online management platform for pilots and corporations. Connect characters through EVE SSO, bring your corporation's ESI data together, and manage everyday activity, access, logistics and alerts in a compact, theme-aware workspace.
+**A self-hosted EVE Online dashboard for pilots and corporations.** Track the value of your hangars, plan the next fuel run and give group leads the tools to manage their own members. Each installation serves one corporation and stores its data in SQLite.
 
-**Version 1.2.0 · Node.js 24+ · SQLite · AGPL-3.0-only**
+[Download 1.2.0](https://github.com/Silent-UK/EveTools/releases/download/v1.2.0/EveTools-v1.2.0.zip) · [Checksums](https://github.com/Silent-UK/EveTools/releases/download/v1.2.0/SHA256SUMS.txt) · [Install](deploy/SETUP.md) · [Upgrade](docs/UPGRADING.md) · [Release notes](docs/RELEASE-1.2.0.md)
 
-[Download the full ZIP](https://github.com/Silent-UK/EveTools/releases/download/v1.2.0/EveTools-v1.2.0.zip) · [Read the 1.2 highlights](docs/RELEASE-1.2.0.md) · [Install or upgrade](deploy/SETUP.md)
+![Wealth preview showing a fictional pilot's ISK breakdown and history](docs/images/wealth.png)
 
-## What can it do?
+*Wealth with fictional data. Switch between the total and individual components to see where a change came from.*
 
-| Area | Highlights |
+## Start here
+
+| I want to… | First step |
 | --- | --- |
-| Pilot management | Linked mains and alts, character overview, skills and training queues, subscriptions/MCT, clones, wallets, net asset value, contracts, standings and assets |
-| Industry and fittings | Manufacturing/reaction/science slot availability, jobs and blueprints, skill plans, fitting imports, pilot readiness and fitting calculations |
-| Corporation management | Profiles, joiners/leavers, members and roles, wallets, contracts, projects, assets, industry, structures and expandable fittings |
-| Structures and resources | Fuel and gas meters, 60/90-day shopping lists, moon mining, scan imports, production/value estimates, reinforcement and anchoring timers |
-| Dashboard and operations | Announcements, Needs your action, attack/reinforcement alerts, PI and contract notices, Timerboard targets, searchable timers and recurring calendar events |
-| Discord plugin | Account linking, pilot name matching with approval, optional group-role sync, configurable alerts, daily fuel summaries and an updating timerboard |
-| SRP and Buyback plugins | Claim review, approval amounts and rejection reasons, account-wide payout requests, buyback quotes, payments and contract settlement |
-| Logistics plugin | Approved hauler group, directional isotope-only pricing, cargo limits, ESI courier queue and exclusive hauler claim/completion tracking |
-| Community and administration | Delegated group admins, System Health, approval/rule-based groups, recruitment and inspection tools, page permissions, announcements, configurable identity and an audit log |
+| Explore without an EVE account | [Run the local preview](#local-preview) |
+| Host EveTools | [Set up Linux, HTTPS, EVE SSO and the service](deploy/SETUP.md) |
+| Update an existing site | [Choose Git or ZIP and verify the new build](docs/UPGRADING.md) |
+| Set up the corporation | [Connect Corp ESI](docs/INSTALLATION_AND_DASHBOARD.md) and [assign access](docs/PERMISSIONS.md) |
+| Enable optional features | [Configure the six plugins](docs/PLUGINS.md) |
+| Diagnose a problem | [Troubleshooting](docs/TROUBLESHOOTING.md) · [ESI diagnostics](docs/ESI_DIAGNOSTICS.md) |
 
-Pages support compact layouts and mobile use. Features can be enabled as needed; access is controlled on the server. Saved snapshots remain available during temporary API failures, with their status shown.
+## What you can do
 
-## Install and set up
+- **Pilots** — link mains and alts, compare skills, check clones, follow industry jobs and trace [wallet profit](docs/WALLET.md) or [net asset value](docs/WEALTH.md).
+- **Industry and logistics** — inspect structure fuel and gas, copy a shopping list, plan moon extractions and manage [courier jobs](docs/LOGISTICS.md).
+- **Fleet teams** — check fitting readiness, share fittings, follow reinforcement timers and review replacement claims.
+- **Directors and recruiters** — review applications, delegate group decisions, manage [Discord roles](docs/DISCORD.md) and check System Health.
 
-Follow the **[installation guide](deploy/SETUP.md)** for a complete Linux installation: Node/Python requirements, EVE developer application, scopes, static data, environment configuration, systemd, Nginx, HTTPS, first login and backups.
+[Explore the feature guide](docs/FEATURES.md) · [Read the changelog](docs/PATCH_NOTES.md)
 
-You need a Linux host, a domain with HTTPS, an EVE developer application and the EVE character ID of your installation owner. Corporation features need an appropriately authorised CEO/director and the relevant ESI scopes. Use a separate installation/database for each corporation.
+## Local preview
+
+Use Node.js 24 or newer and Git on your own computer. In a new directory run
 
 ```sh
 git clone https://github.com/Silent-UK/EveTools.git
 cd EveTools
 npm ci
-cp .env.example .env
-# Edit .env with YOUR owner/corporation IDs, EVE app and encryption key.
-# The public CCP catalogue is bundled. Set DATA_DIR to a writable directory.
-npm run check
-npm test
-npm start
+node scripts/preview.mjs
 ```
 
-Production binds to `127.0.0.1`; put the supplied Nginx template and HTTPS in front of it. Startup rejects missing owner/corporation details and invalid configuration. Never commit `.env` or regenerate the encryption key for an existing database.
+Open [127.0.0.1:3014](http://127.0.0.1:3014). Stop with Ctrl+C. The preview uses fictional records and bypasses sign-in. **Keep it private. Never put it behind a public proxy.** For sample courier jobs, set `PREVIEW_LOGISTICS=1` before starting.
 
-After sign-in, use **Admin → Installation Setup** to complete identity and readiness checks, connect corporation access, configure the whitelist, enable plugins and set up groups. Only the configured owner can save installation identity.
+## Production
 
-### Try the interface locally
+Use a separate Linux installation, database, domain and encryption key per corporation. The [installation guide](deploy/SETUP.md) covers the developer application, scopes, owner character, Nginx and systemd. Start with your own corporation on the whitelist. A CEO or director with the required roles must authorise corporation data.
 
-After `npm ci`, run `node scripts/preview.mjs` and open `http://127.0.0.1:3014`. It uses a temporary database with fictional data and bypasses SSO **only in that preview process**. Never run the preview on a public server. `PREVIEW_LOGISTICS=1` adds fictional courier examples. Stop it before starting the real service on the same port.
+The public CCP catalogue is included. Moon surveys start empty. Keep your environment, tokens, snapshots and private scans out of Git. Read [security and reporting](docs/SECURITY.md) before opening access.
 
-## Guides
+## Development and licence
 
-- [Installation and hosting](deploy/SETUP.md)
-- [Installation Setup, Dashboard, announcements and audit](docs/INSTALLATION_AND_DASHBOARD.md)
-- [Discord configuration](docs/DISCORD.md)
-- [Logistics routes, group access and couriers](docs/LOGISTICS.md)
-- [Recruitment](docs/RECRUITMENT.md) · [custom pages](docs/PAGES.md)
-- [Fitting engine and corresponding source](docs/FITTING_WORKSPACE_REVIEW.md)
-- [Wealth and net asset value](docs/WEALTH.md)
-- [Asset safety](docs/ASSET_SAFETY.md) · [ESI diagnostics](docs/ESI_DIAGNOSTICS.md)
-- [Maintenance and contributing](docs/MAINTENANCE.md) · [v1.2.0 release notes](docs/PATCH_NOTES.md)
+See [maintenance and tests](docs/MAINTENANCE.md) and [fitting engine builds](docs/FITTING_WORKSPACE_REVIEW.md). EveTools uses [AGPL-3.0-only](LICENSE) and includes the VYRAJ fitting engine. Preserve the [upstream notices](vendor/vyraj/NOTICE.md) and **Fitting Workbench → Corresponding Source** download. Rebuild it after edits with `node scripts/build-fitting-source.mjs`.
 
-## Data and API expectations
+Originally developed as STEMP Tools. Public releases and individual corporation installations have independent version histories. Thanks to [Siggy (@AshrakTheWhite)](https://github.com/Silent-UK/EveTools/pull/1) for contributing Wealth.
 
-This release includes application code, recipes, fitting runtime and public universe lookup data. It includes **no production accounts, credentials, tokens, databases or corporation moon-survey intelligence**. The survey catalogue starts empty; paste/import your own moon scans. Your private uploads and ESI snapshots stay in your installation's data directory.
-
-Displayed information depends on granted scopes, character permissions, ESI availability and cache times. Fuel, fitting and production values are estimates where labelled. Corp fitting import supports in-game XML exports with selection before saving. EveTools records SRP/Buyback payments and delivery workflow; send ISK, accept/deliver contracts and perform other in-game actions in EVE.
-
-## Development
-
-`server.mjs` hosts the application; `lib/` contains services; `public/` contains the browser UI; `tests/` contains local automated checks; `scripts/` contains import/build tools; `deploy/` contains generic hosting templates. Run `npm run check`, `npm test` and, for the optional moon merge utility, `python3 scripts/test-merge-moon-surveys.py`.
-
-## Licence and attribution
-
-EveTools is released under **[AGPL-3.0-only](LICENSE)** and incorporates the VYRAJ fitting engine. Preserve [its notices](vendor/vyraj/NOTICE.md). Signed-in users can download corresponding application source from Fitting Workbench. Rebuild that archive after changes with `node scripts/build-fitting-source.mjs`; `npm test` also rebuilds it.
-
-EVE Online and CCP assets belong to CCP Games. EveTools is not affiliated with or endorsed by CCP. See [CCP's developer resources](https://developers.eveonline.com/) for ESI, SSO and static data.
-
-Originally developed as STEMP Tools. Public releases use their own version history; existing corporation installations are independent.
-
-Personal and Corporation Wallet include FIFO trading profit, explicit unknown-cost and fee coverage, inventory-cost estimates, cash-flow charts, comparisons and saved presets. See [Wallet analytics](docs/WALLET.md) for matching rules and history limitations.
+EVE Online and CCP assets belong to CCP Games. EveTools is independent of CCP Games and has no CCP endorsement. [CCP developer resources](https://developers.eveonline.com/)

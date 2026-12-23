@@ -1,5 +1,7 @@
 # Installation and Dashboard administration
 
+[Host setup](../deploy/SETUP.md) · [Plugin settings](PLUGINS.md) · [Roles and groups](PERMISSIONS.md)
+
 ## Installation Setup
 
 Admins can view **Admin -> Installation Setup**. Only the installation owner can save identity settings or create starter groups. The owner remains `OWNER_CHARACTER_ID` in the private environment; this page never transfers ownership or displays secrets.
@@ -16,7 +18,7 @@ Site name and logo come from installation settings. Changing the corporation ID 
 
 Dashboard collects relevant reconnection issues, SRP/Buyback balances and review/payment queues, Logistics quotes/requests, pending group requests and recruitment applications. It honours plugin availability, the user's reviewer rights and page preferences. Personal tasks belong to the signed-in account; staff queues appear as corporation tasks. Completed/in-progress updates remain in the existing plugin sections.
 
-The new sections can be hidden in Settings -> Dashboard, and use the existing remembered collapse behaviour. Announcements appear first, followed by attacks and reinforcement alerts, then the action list. Open Dashboards refresh their sections every two minutes while visible, preserving the current scroll position. Other workspace checks keep their existing interval.
+Dashboard sections can be hidden in Settings -> Dashboard, and use the existing remembered collapse behaviour. Announcements appear first, followed by attacks and reinforcement alerts, then the action list. Open Dashboards refresh their sections every two minutes while visible, preserving the current scroll position. Other workspace checks keep their existing interval.
 
 ## Announcements
 
@@ -26,21 +28,29 @@ Admins publish a title, plain-text message, expiry (EVE time/UTC), and an audien
 
 ## Audit Log
 
-Admins can search and page through successful API mutations recorded since this release. Entries contain the actor, UTC timestamp, an action label and target route, plus a small allowlist of status/amount/identifier fields where supplied. Request bodies, message content, tokens, secrets, query strings and arbitrary errors are not recorded. Failed requests and inspection writes are not logged as successful actions.
+Admins can search and page through successful API mutations recorded since audit logging was enabled. Entries contain the actor, UTC timestamp, an action label and target route, plus a small allowlist of status/amount/identifier fields where supplied. Request bodies, message content, tokens, secrets, query strings and arbitrary errors are not recorded. Failed requests and inspection writes are not logged as successful actions.
 
 This is an application activity log, not a reconstruction of older activity or a tamper-proof external logging service. Background ESI reconciliation is not represented as a human API change. Audit records survive account removal because they do not reference users through a cascading foreign key. The API has no edit/delete operation for audit entries.
 
-## Version 1.0.2: removals and audit history
+## Removals and audit history
 
 Unlinking an alt immediately removes its credentials, queued jobs, shares and active character data. Saved snapshots are moved into an administrator-only removal archive, rather than remaining active. Admin > Users > Removals shows the character, former account, removal time and retained dataset count. Permanent deletion requires confirmation and only deletes that archived removal; a later reauthorization of the same character stays intact. Full account cleanup also clears its removal archives. Older deletions without a removal record are not reconstructed.
 
 Audit Log supports searches by actor/target, event type and From/To EVE dates (UTC; To includes the whole day). Direct interaction produces at most one activity event per account every ten minutes. Background page refreshes do not create activity events. ESI issues and recoveries are recorded as transitions without upstream error text, tokens or request bodies. Earlier audit rows remain available under Other changes.
 
+## Corporation Standings
+
 Corporation Standings separates NPC standings from corporation contact standings. To show corporation/alliance contacts, reconnect Corporation ESI with `esi-corporations.read_contacts.v1` after enabling that scope on the EVE developer application. This permission is requested only by the explicit standings reconnect; ordinary sign-ins keep their existing scope set. Saved NPC and contact rows remain visible with an error notice during temporary failures or missing authorization. Faction logos use the supported corporation image route. Contract tabs open on Corporation, and request Alliance rows/enrichment only when selected.
 
 
-### Delegated group admins
+## Delegated group admins
 
-In **Admin → Group Setup**, choose the registered accounts (main or linked characters shown together) in Group admins. Multiple administrators can be assigned. They receive a **Manage Groups** entry under Management, can see only their assigned groups and existing applications/members, and can approve, reject or revoke those memberships. Group admins cannot assign other group admins, edit group permissions, approve themselves or acquire site admin rights. Restricted eligibility checks still apply.
+In **Admin → Group Setup**, choose the registered accounts (main or linked characters shown together) in Group admins. Multiple administrators can be assigned. They receive a **Manage Groups** entry under Management, can see only their assigned groups and existing applications/members, and can act according to the group’s [delegated permissions](PERMISSIONS.md). Group admins cannot assign other group admins, edit group permissions, approve themselves or acquire site admin rights. Restricted eligibility checks still apply.
 
-Set application, member and linked-character permissions per group. Alt search defaults to off. System Health is at the bottom of Admin, below Audit Log. Enable the optional [Wealth plugin](WEALTH.md) under Admin → Plugins.
+## System Health
+
+Open **Admin → System Health** below Audit Log. Check the running build, static data, uptime, memory, SQLite and WAL sizes, and the last verified local backup. A blank backup timestamp means there is no local verification marker. Check the [nightly backup service](../deploy/SETUP.md#9-optional-nightly-backup-and-restore-checks) separately from any manual copies.
+
+![System Health in a fictional installation showing process metrics and route timing](images/admin-health.png)
+
+For slow pages, compare request count, median (p50) and p95 in milliseconds. With very few requests, one slow response can dominate p95. Timings use the most recent 256 responses per route. A restart resets process counters. For sync issues, check [ESI traffic and retries](ESI_DIAGNOSTICS.md) before starting another sync.
