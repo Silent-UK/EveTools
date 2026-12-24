@@ -1,12 +1,12 @@
 # EveTools
 
-[![Release 1.2.0](https://img.shields.io/badge/release-1.2.0-7357cc)](https://github.com/Silent-UK/EveTools/releases/tag/v1.2.0)
+[![Release 1.2.1](https://img.shields.io/badge/release-1.2.1-7357cc)](https://github.com/Silent-UK/EveTools/releases/tag/v1.2.1)
 [![Node.js 24+](https://img.shields.io/badge/Node.js-24%2B-317849)](deploy/SETUP.md)
 [![Licence AGPL-3.0-only](https://img.shields.io/badge/licence-AGPL--3.0--only-375982)](LICENSE)
 
 **A self-hosted EVE Online dashboard for pilots and corporations.** Track the value of your hangars, plan the next fuel run and give group leads the tools to manage their own members. Each installation serves one corporation and stores its data in SQLite.
 
-[Download 1.2.0](https://github.com/Silent-UK/EveTools/releases/download/v1.2.0/EveTools-v1.2.0.zip) · [Checksums](https://github.com/Silent-UK/EveTools/releases/download/v1.2.0/SHA256SUMS.txt) · [Install](deploy/SETUP.md) · [Upgrade](docs/UPGRADING.md) · [Release notes](docs/RELEASE-1.2.0.md)
+[Download 1.2.1](https://github.com/Silent-UK/EveTools/releases/download/v1.2.1/EveTools-v1.2.1.zip) · [Checksums](https://github.com/Silent-UK/EveTools/releases/download/v1.2.1/SHA256SUMS.txt) · [Install](deploy/SETUP.md) · [Upgrade](docs/UPGRADING.md) · [Release notes](docs/RELEASE-1.2.1.md)
 
 ![Wealth preview showing a fictional pilot's ISK breakdown and history](docs/images/wealth.png)
 

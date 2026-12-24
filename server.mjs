@@ -1,4 +1,5 @@
 import {runtimeConfig} from './lib/runtime-config.mjs';
+import {resetGroupAdmins} from "./lib/group-admin-reset.mjs";
 import {CONTACT_SCOPE} from './lib/corp.mjs';
 import {characterRemovals,removalRoutes} from './lib/character-removals.mjs';
 import {corporationDestructions} from './lib/structure-destruction.mjs';
@@ -89,6 +90,7 @@ export function createApp(config) {
     sync = syncService(db, eve, cat),
     corp = corporationService(db,box,config,cat,eve);
   managementStore(db);
+  resetGroupAdmins(db);
   sitePagesStore(db);
   const recruitment=recruitmentService(db,eve,cat,config);
   const whitelist=whitelistService(db,config.membershipLookup || (id=>characterAffiliation(eve,id)),id=>eve.publicGet("/corporations/"+id));
@@ -201,7 +203,7 @@ export function createApp(config) {
     try{
       db.prepare("SELECT id FROM users LIMIT 1").get();
       if(!cat.type(34))throw Error("Catalogue unavailable");
-      res.json({ok:true,version: "1.2.0",build:health.build});
+      res.json({ok:true,version: "1.2.1",build:health.build});
     }catch{res.status(503).json({ok:false});}
   });
   app.use((req,res,next)=>{if(config.corporationId!==installation.read().corporationId&&(req.path.startsWith('/api/corporation')||req.path==='/auth/login'||req.path==='/auth/callback'))return res.status(503).json({error:'Restart Tools to activate the saved corporation identity before connecting or syncing.'});next();});

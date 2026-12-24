@@ -1,3 +1,13 @@
+## 1.2.1 — Group administration, Discord role safety and Wealth
+
+- Reset existing delegated group administrator assignments once on upgrade; regular group memberships and site administrator rights are unchanged.
+- Assign/remove one explicit group administrator at a time, separately from saving group settings.
+- Keep auto-enrolled memberships and existing Discord roles through inconclusive ESI checks. Confirmed failed requirements still revoke appropriate roles; incomplete evidence cannot grant new ones.
+- Protect whitelisted approved group members from the fallback non-corporation policy; verify all linked pilots before applying destructive non-corp actions.
+- Audit Discord role additions, removals, kicks, unlink cleanup and failed mutations without exposing credentials.
+- Adapted Siggy’s follow-up (AshrakTheWhite, EveTools PR #1 through 2b95fbf): one-click corporation inclusion, optional component breakdown, batch save/discard and unsaved-change protection.
+- Show corporation settings before valuation, label prior valuations after settings changes only while authorized, and bound slow corporate reads without adding partial Wealth history.
+
 # EveTools 1.2.0 · Wealth, fuel planning and group admins
 
 **23 December 2026** · Upgrading from 1.0.3? You can go straight to 1.2.0. No new EVE SSO scopes are required.

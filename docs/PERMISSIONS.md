@@ -15,10 +15,12 @@ EveTools checks three things separately. The whitelist controls who can join. Si
 ## Example — let an industry lead approve requests
 
 1. Under **Admin → Group Setup**, edit Industry and choose **Approval**.
-2. In **Account admins for this group**, select the registered lead. Use Ctrl-click or Cmd-click for several accounts. Linked pilot names identify the same account.
+2. In the separate **Group admins** panel, search and explicitly add the intended registered lead. Repeat for additional leads. Linked pilot names identify the same account.
 3. Enable **Manage applications**. Clear **Manage members** if the lead should only handle requests. Leave **Search linked pilot names** off unless needed. These choices apply to every delegate in this group.
 4. Save. The lead opens **Management → Manage Groups**. Site admins use **Admin → Group Management**.
-5. Check that a request from another account appears and unrelated groups stay hidden. To revoke delegation, deselect the account and save. Review group membership and page grants separately.
+5. Check that a request from another account appears and unrelated groups stay hidden. To revoke delegation, remove the account from the separate Group admins panel. Review group membership and page grants separately.
+
+**On the first 1.2.1 startup, existing delegated group administrator assignments are cleared once.** Re-add intended delegates; ordinary members and site admin rights are unchanged.
 
 **Review the group’s existing grants first.** Anyone able to approve members can give those members the access attached to the group, including reviewer queues and mapped Discord roles.
 

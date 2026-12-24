@@ -45,7 +45,7 @@ Corporation Standings separates NPC standings from corporation contact standings
 
 ## Delegated group admins
 
-In **Admin → Group Setup**, choose the registered accounts (main or linked characters shown together) in Group admins. Multiple administrators can be assigned. They receive a **Manage Groups** entry under Management, can see only their assigned groups and existing applications/members, and can act according to the group’s [delegated permissions](PERMISSIONS.md). Group admins cannot assign other group admins, edit group permissions, approve themselves or acquire site admin rights. Restricted eligibility checks still apply.
+In **Admin → Group Setup**, use the separate Group admins panel to search registered accounts and explicitly add or remove each delegate. Saving general group settings never changes delegated administrators. Multiple delegates are supported. They receive **Manage Groups** under Management and may act only within their assigned groups and [delegated permissions](PERMISSIONS.md). On the first 1.2.1 upgrade, old delegated assignments are cleared once; ordinary memberships and site admin rights remain unchanged. Reassign only your intended leads.
 
 ## System Health
 

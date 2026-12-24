@@ -1,10 +1,12 @@
-# Upgrade EveTools to 1.2.0
+# Upgrade EveTools to 1.2.1
 
-You can upgrade directly from 1.0.3 with the existing EVE SSO scopes. These instructions use the paths in [Setup](../deploy/SETUP.md). For a new installation, start there instead.
+You can upgrade directly from 1.0.3 or 1.2.0 with the existing EVE SSO scopes. These instructions use the paths in [Setup](../deploy/SETUP.md). For a new installation, start there instead.
+
+**Important:** 1.2.1 clears all existing delegated group admin assignments once on first startup. Re-add only the intended group admins. Normal group memberships, site admins and private data remain intact.
 
 ## Before changing files
 
-1. Read the [release notes](RELEASE-1.2.0.md). Schedule a quiet period. Record which timers were active, then pause automatic deployments if installed.
+1. Read the [release notes](RELEASE-1.2.1.md). Schedule a quiet period. Record which timers were active, then pause automatic deployments if installed.
 2. Record the running build and the destination of `/opt/evetools/releases/current`. Check available disk space for another build and backup.
 3. Make a [verified database backup](../deploy/SETUP.md#8-updates-backups-and-recovery). Keep the original environment file and encryption key separately. If using encrypted backups, preserve the separate backup key too.
 4. Check Node.js 24+, npm and Python 3. On older installations, create the isolated build account from setup step 1 if `id evetools-build` fails. Keep your existing data directory and site identity.
@@ -27,22 +29,22 @@ To deploy the exact published tag, review the checkout first. Stop if there are 
 cd /opt/evetools/repo
 sudo -u evetools git status --short --branch
 sudo -u evetools git remote get-url origin
-sudo -u evetools git fetch origin tag v1.2.0
-sudo -u evetools git diff --stat HEAD v1.2.0
-sudo -u evetools git diff HEAD v1.2.0 -- deploy/
+sudo -u evetools git fetch origin tag v1.2.1
+sudo -u evetools git diff --stat HEAD v1.2.1
+sudo -u evetools git diff HEAD v1.2.1 -- deploy/
 ```
 
 After review, check out the release. A detached HEAD is expected.
 
 ```sh
-sudo -u evetools git switch --detach v1.2.0
+sudo -u evetools git switch --detach v1.2.1
 ```
 
 Use **Install and verify** below. Keep automatic deployment disabled to stay pinned. The deployer without `--local` fetches and deploys `origin/main`, even when your checkout points to a tag.
 
 ## ZIP installation
 
-Download **EveTools-v1.2.0.zip** and **SHA256SUMS.txt** from the [release](https://github.com/Silent-UK/EveTools/releases/tag/v1.2.0). Run these checks in the download folder.
+Download **EveTools-v1.2.1.zip** and **SHA256SUMS.txt** from the [release](https://github.com/Silent-UK/EveTools/releases/tag/v1.2.1). Run these checks in the download folder.
 
 ```sh
 sha256sum -c SHA256SUMS.txt
@@ -67,7 +69,7 @@ curl -fsS http://127.0.0.1:3014/health
 sudo systemctl status evetools --no-pager
 ```
 
-Expect `ok` to be true and version `1.2.0`. Check HTTPS, owner login, existing characters, corporation snapshots and **Admin → System Health**. The bundled CCP build is **3857798**. Enable [Wealth](WEALTH.md) if wanted. Resume only the timers appropriate for the chosen update policy.
+Expect `ok` to be true and version `1.2.1`. Check HTTPS, owner login, existing characters, corporation snapshots and **Admin → System Health**. The bundled CCP build is **3857798**. Enable [Wealth](WEALTH.md) if wanted. Resume only the timers appropriate for the chosen update policy.
 
 ## If deployment fails
 

@@ -44,7 +44,7 @@ Orders a pilot placed for its corporation and contracts issued for the corporati
 
 ## Corporations
 
-The **Corporations** section lists every player corporation your linked pilots are in, so alt corporations can be counted. Each one has four switches, all off by default, so a shared corporation whose ISK is not yours never inflates your NAV:
+The **Corporations** section lists every player corporation your linked pilots are in, so alt corporations can be counted. Each is excluded by default. **Include** opts into every readable component, or expand **Breakdown** to select the four components individually. Edits are staged until **Save changes** (one atomic request); **Discard** resets them. A partially included corporation has a mixed checkbox. Unsaved changes prompt before leaving the page. A shared corporation whose ISK is not yours should remain excluded:
 
 | Switch | What counts | Needs a pilot in that corporation with | Reused for |
 | --- | --- | --- | --- |
@@ -53,7 +53,7 @@ The **Corporations** section lists every player corporation your linked pilots a
 | Hangar assets | Everything in the corporation's offices and hangars (including deliveries and asset safety, as for pilots), placed at the office's station or structure, valued like personal assets: Jita buy capped at sell, blueprints, PLEX and injectors left out, ships as hull plus fit, the 10% volume cap. The office containers themselves are skipped | Director | 1 hour |
 | Contracts | Goods in outstanding item exchanges and auctions the corporation issued, at item value, and collateral on couriers it accepted and is still hauling, as ISK. Item lists are read up to 50 per refresh; until all are read the valuation is incomplete | Corporation contract access (the contract scope) | 1 hour |
 
-Included corporations appear as their own rows under **By character**. A switched-on value that none of your pilots can read is shown as **Unavailable** with the reason, in the Corporations section and in the corporation's row, and the page says the total leaves it out. It is never shown as 0. Missing permission does not stop history points; a failed read does: a temporary outage can reuse that pilot’s saved copy, but access denials discard it, otherwise the value is Unavailable, and that hour's history point is not saved.
+Included corporations appear as their own rows under **By character**. A switched-on value that none of your pilots can read is shown as **Unavailable** with the reason, in the Corporations section and in the corporation's row, and the page says the total leaves it out. It is never shown as 0. Corporation controls are available even before the first valuation. While settings are being applied, the previous valuation is labelled as such, and remains available only if the old readers and pilot roster have not changed. Each corporation read has a 60-second waiting budget; a slower read can finish in the background, with no duplicate read for the same pilot, corporation and component. The value is marked unavailable until a later valuation. Missing permission does not stop history points; a failed read does: a temporary outage can reuse that pilot’s saved copy, but access denials discard it, otherwise the value is Unavailable, and that hour's history point is not saved.
 
 ## Data and refresh
 

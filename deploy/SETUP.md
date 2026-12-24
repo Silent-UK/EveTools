@@ -1,4 +1,4 @@
-# Install EveTools v1.2.0
+# Install EveTools v1.2.1
 
 These instructions use Debian/Ubuntu-style packages, systemd and Nginx. Replace `tools.example.com` with your domain. EveTools is a single-corporation installation: give another corporation a separate database, encryption key and hosting configuration.
 
@@ -29,22 +29,22 @@ sudo install -d -o root -g evetools -m 750 /etc/evetools
 
 ### Option A — full ZIP
 
-Download both files from the [1.2.0 release](https://github.com/Silent-UK/EveTools/releases/tag/v1.2.0). Choose **one** source. For the full ZIP, start in the folder containing the release ZIP and SHA256SUMS.txt. Use a new, empty repo directory. The local Git snapshot lets the deployer validate the exact downloaded files.
+Download both files from the [1.2.1 release](https://github.com/Silent-UK/EveTools/releases/tag/v1.2.1). Choose **one** source. For the full ZIP, start in the folder containing the release ZIP and SHA256SUMS.txt. Use a new, empty repo directory. The local Git snapshot lets the deployer validate the exact downloaded files.
 
 ```sh
 sha256sum -c SHA256SUMS.txt
 # Continue only if the ZIP reports OK.
-sudo install -m 644 EveTools-v1.2.0.zip /opt/evetools/installer.zip
+sudo install -m 644 EveTools-v1.2.1.zip /opt/evetools/installer.zip
 sudo -u evetools unzip -q /opt/evetools/installer.zip -d /opt/evetools/repo
 cd /opt/evetools/repo
 sudo -u evetools git init -b main
 sudo -u evetools git add -- .
-sudo -u evetools git -c user.name=EveTools -c user.email=install@localhost commit -m 'EveTools v1.2.0'
+sudo -u evetools git -c user.name=EveTools -c user.email=install@localhost commit -m 'EveTools v1.2.1'
 ```
 
 ### Option B — Git checkout
 
-Clone the current main branch to follow updates. To install the exact published version instead, add `--branch v1.2.0` after `git clone` and keep automatic deployments disabled.
+Clone the current main branch to follow updates. To install the exact published version instead, add `--branch v1.2.1` after `git clone` and keep automatic deployments disabled.
 
 ```sh
 sudo -u evetools git clone https://github.com/Silent-UK/EveTools.git /opt/evetools/repo
@@ -114,7 +114,7 @@ curl --fail http://127.0.0.1:3014/health
 
 With `--local` the deployer validates the checked-out commit. Without it, it fetches `main`. It creates a separate release, installs dependencies, runs syntax checks and tests, switches the current symlink and starts/restarts EveTools. It leaves the previous application release in place if validation fails and rolls back files if startup health fails. It never imports somebody else's production database.
 
-The template uses `/usr/bin/node`. `DATA_DIR`, the service ReadWritePaths, deployment data symlink and port must agree if you customise paths. To use a different port, change the environment, Nginx proxy and deployer's health URL together. On a fresh installation the health response should report `1.2.0` for this release; it does not prove ESI/Discord connectivity.
+The template uses `/usr/bin/node`. `DATA_DIR`, the service ReadWritePaths, deployment data symlink and port must agree if you customise paths. To use a different port, change the environment, Nginx proxy and deployer's health URL together. On a fresh installation the health response should report `1.2.1` for this release; it does not prove ESI/Discord connectivity.
 
 ## 6. Nginx and HTTPS
 

@@ -88,28 +88,60 @@ export function applyWealthFilter(root,filter){
 // Include or exclude each corporation your pilots belong to: its wallets and its market orders, separately.
 // Which corporation value each column comes from, so an unreadable one shows as Unavailable rather than 0.
 const CORP_PART_KIND={wallets:'wallets',assets:'assets',ships_fitted:'assets',sell_orders:'orders',buy_escrow:'orders',contracts:'contracts'};
-export function corporationsPanel(corporations,{esc=plain,table,section,row=()=>''}){
+export const CORP_KIND_LABELS={wallets:'Wallets',orders:'Market orders',assets:'Hangar assets',contracts:'Contracts'};
+const CORP_KEYS=Object.keys(CORP_KIND_LABELS);
+// Market orders are always available: without a reader, the orders your own pilots placed for the corporation count.
+export const corpAvailable=(c,kind)=>kind==='orders'||!!c?.readers?.[kind];
+// A corporation's switches as shown: the saved values with any unsaved changes on top.
+export const corpValues=(c,staged)=>({...Object.fromEntries(CORP_KEYS.map(k=>[k,!!c[k]])),...(staged?.get?.(Number(c.id))||{})});
+// "Include" switches on everything the user's pilots can read; values nobody can read stay off.
+export const corpIncludeAll=(c,on)=>Object.fromEntries(CORP_KEYS.map(k=>[k,!!on&&corpAvailable(c,k)]));
+export function corpIncludeState(c,values=corpValues(c)){
+ if(!CORP_KEYS.some(k=>values[k]))return 'none';
+ return CORP_KEYS.filter(k=>corpAvailable(c,k)).every(k=>values[k])?'all':'some';
+}
+export const corpIncludeSummary=values=>CORP_KEYS.some(k=>values[k])?CORP_KEYS.filter(k=>values[k]).map(k=>CORP_KIND_LABELS[k]).join(', '):'Left out';
+export function corpPendingChanges(corporations=[],staged=new Map()){
+ let n=0;
+ for(const c of corporations||[]){const v=staged.get(Number(c.id));if(v)n+=CORP_KEYS.filter(k=>!!v[k]!==!!c[k]).length;}
+ return n;
+}
+export const corpPendingText=n=>n?n+' unsaved change'+(n===1?'':'s'):'No unsaved changes';
+export function corporationsPanel(corporations,{esc=plain,table,section,row=()=>'',staged=new Map(),open={}}){
  if(!corporations?.length)return '';
- const kinds=['wallets','orders','assets','contracts'],included=corporations.filter(c=>kinds.some(k=>c[k])).length;
+ const included=corporations.filter(c=>CORP_KEYS.some(k=>c[k])).length,pending=corpPendingChanges(corporations,staged);
  const note=(c,kind)=>{const r=c.readers?.[kind];
   if(kind==='orders')return r?'All corporation orders, read through '+r:'Only orders your pilots placed for it · Accountant, Trader or Director reads all';
   return r?'Read through '+r:'Unavailable · '+(c.missing?.[kind]||'No pilot can read this');};
- const toggle=(c,kind)=>`<label class="wealth-corp-toggle"><input type="checkbox" data-wealth-corp="${Number(c.id)}" data-wealth-corp-kind="${kind}"${c[kind]?' checked':''}> Include</label><br><small class="muted">${esc(note(c,kind))}</small>`;
+ const toggle=(c,kind,v)=>`<label class="wealth-corp-toggle"><input type="checkbox" data-wealth-corp="${Number(c.id)}" data-wealth-corp-kind="${kind}"${v[kind]?' checked':''}${!corpAvailable(c,kind)&&!v[kind]?' disabled':''}> ${esc(CORP_KIND_LABELS[kind])}</label><br><small class="muted">${esc(note(c,kind))}</small>`;
+ const line=c=>{
+  const id=Number(c.id),v=corpValues(c,staged),state=corpIncludeState(c,v);
+  const unreadable=CORP_KEYS.filter(k=>!corpAvailable(c,k)).map(k=>CORP_KIND_LABELS[k]+' unavailable: '+(c.missing?.[k]||'No pilot can read this'));
+  // The indeterminate look is set from data-indeterminate after drawing (it is a property, not an attribute).
+  return `<tr${row(c.name+' '+c.pilots.join(' '))}><td><span class="pilot-face"><img class="pilot-avatar" src="https://images.evetech.net/corporations/${id}/logo?size=64" alt="" loading="lazy"><strong>${esc(c.name)}</strong></span></td><td>${esc(c.pilots.join(', '))}</td>
+   <td><label class="wealth-corp-toggle"><input type="checkbox" data-wealth-corp="${id}" data-wealth-corp-all${state==='all'?' checked':''}${state==='some'?' data-indeterminate':''} aria-label="Include ${esc(c.name)}"> Include</label><br><small class="muted" data-wealth-corp-summary="${id}">${esc(corpIncludeSummary(v))}</small>${unreadable.map(t=>'<br><small class="muted">'+esc(t)+'</small>').join('')}
+   <details data-wealth-section="corp-${id}"${open['corp-'+id]?' open':''}><summary>Breakdown</summary>${CORP_KEYS.map(k=>'<p>'+toggle(c,k,v)+'</p>').join('')}</details></td></tr>`;
+ };
  return `<details class="panel compact" ${section('corporations')}><summary>Corporations · ${included?included+' of '+corporations.length+' included':'none included'}</summary>
-  <p class="muted">Corporation wallets, market orders, hangar assets and contracts are left out unless you include them here. Include alt corporations you own; leave out shared corporations whose ISK is not yours. A value no pilot of yours can read shows as Unavailable and is left out of the total.</p>
-  ${table(['Corporation','Your pilots','Wallets','Market orders','Hangar assets','Contracts'],corporations.map(c=>`<tr${row(c.name+' '+c.pilots.join(' '))}><td><span class="pilot-face"><img class="pilot-avatar" src="https://images.evetech.net/corporations/${Number(c.id)}/logo?size=64" alt="" loading="lazy"><strong>${esc(c.name)}</strong></span></td><td>${esc(c.pilots.join(', '))}</td>${kinds.map(k=>`<td>${toggle(c,k)}</td>`).join('')}</tr>`))}
+  <p class="muted">Corporation wallets, market orders, hangar assets and contracts are left out unless you include them here. Include alt corporations you own to count everything your pilots can read for them, or open Breakdown to choose each value. Leave out shared corporations whose ISK is not yours. A value no pilot of yours can read shows as Unavailable and is left out of the total. Changes count once you save them.</p>
+  ${table(['Corporation','Your pilots','Included'],corporations.map(line))}
+  <div class="actions" data-wealth-corp-bar><span class="muted" data-wealth-corp-pending>${corpPendingText(pending)}</span> <button class="primary" data-wealth-corp-save${pending?'':' disabled'}>Save changes</button> <button data-wealth-corp-discard${pending?'':' disabled'}>Discard</button></div>
  </details>`;
 }
-
-export function netAssetValueView(d,{esc=plain,table,num,date,empty,chartMode='total',chartWidth=900,open={},filter={},altIds=new Set()}){
- if(!d?.nav)return d?.refreshing?empty('Valuing your pilots’ assets','The first run prices every item at Jita and can take a minute or two. This page updates by itself.')
-  :`${empty('No valuation yet','Sync your pilots, then value them.')}<div class="actions"><button data-wealth-refresh>Value now</button></div>`;
+export function netAssetValueView(d,{esc=plain,table,num,date,empty,chartMode='total',chartWidth=900,open={},filter={},altIds=new Set(),staged=new Map()}){
+ if(!d?.nav){
+  const blankSection=key=>`data-wealth-section="${key}"${(open[key]??true)?' open':''}`;
+  return '<div class="wealth-page">'+(d?.problem?.message?`<p class="notice">${esc(d.problem.message)}</p>`:'')+(d?.refreshing?empty('Valuing your pilots’ assets','The first run prices every item at Jita and can take a minute or two. This page updates by itself.')
+   :`${empty('No valuation yet','Sync your pilots, then value them.')}<div class="actions"><button data-wealth-refresh>Value now</button></div>`)+corporationsPanel(d?.corporations,{esc,table,section:blankSection,staged,open})+'</div>';
+ }
  const nav=d.nav,s=d.status||{},imp=nav.implants||{},bp=nav.skipped?.blueprints||{originals:0,copies:0},excluded=Object.entries(nav.skipped?.excluded||{});
  const face=c=>`<span class="pilot-face"><img class="pilot-avatar" src="https://images.evetech.net/${c.corporation?'corporations':'characters'}/${Number(c.id)}/${c.corporation?'logo':'portrait'}?size=64" alt="" loading="lazy"><strong>${esc(c.name)}</strong>${c.corporation?' <span class="muted">· corporation</span>':''}</span>`;
  const pilotRows=nav.characters.filter(c=>!c.corporation),corpRows=nav.characters.filter(c=>c.corporation);
  const missing=pilotRows.map(c=>[c.name,COVERAGE.filter(([k])=>!c.coverage?.[k]).map(([,label])=>label)]).filter(([,labels])=>labels.length);
  const failed=pilotRows.map(c=>[c.name,COVERAGE.filter(([k])=>c.errors?.[k]).map(([,label])=>label)]).filter(([,labels])=>labels.length);
  const notices=[
+  d.previous_settings?`Showing the valuation from ${date(d.generated_at)}, before your latest corporation change${d.refreshing?'; the new one is being calculated':''}.`:'',
+  d.problem?.message||'',
   s.price_failures?`${num(s.price_failures)} item type${s.price_failures===1?'':'s'} could not be priced at Jita this time; those items are not counted and today’s history point was not saved.`:'',
   (s.missing_snapshots||[]).length?`No saved assets or wallet yet for ${s.missing_snapshots.join(', ')}. Sync those pilots; today’s history point was not saved.`:'',
   s.contract_items_pending?`${num(s.contract_items_pending)} open contract${s.contract_items_pending===1?'':'s'} you issued still await${s.contract_items_pending===1?'s':''} item details from the next syncs; their goods are not counted yet and no history point was saved.`:'',
@@ -146,7 +178,7 @@ export function netAssetValueView(d,{esc=plain,table,num,date,empty,chartMode='t
    nav.characters.map(c=>`<tr${row(c.name,!c.corporation&&altIds.has(c.id))}><td>${face(c)}</td><td><strong>${esc(compactIsk(c.total))}</strong>${Object.keys(c.unavailable||{}).length?'<br><small class="muted">excludes unavailable</small>':''}</td>${['wallets','assets','ships_fitted','sell_orders','buy_escrow','contracts','in_production','implants'].map(k=>{const why=c.unavailable?.[CORP_PART_KIND[k]];return why?`<td class="muted" title="${esc(why)}">Unavailable</td>`:`<td>${esc(compactIsk(c[k]))}</td>`;}).join('')}<td>${c.corporation?'—':c.snapshot_updated?date(c.snapshot_updated):'Not synced'}</td></tr>`))}
   ${missing.length?`<p class="muted">Not synced yet · ${missing.map(([n,l])=>esc(n)+' ('+esc(l.join(', '))+')').join('; ')}. Hiding the Market or Industry page pauses those syncs.</p>`:''}
  </details>
- ${corporationsPanel(d.corporations,{esc,table,section,row})}
+ ${corporationsPanel(d.corporations,{esc,table,section,row,staged,open})}
  <details class="panel compact" ${section('holdings')}><summary>Where the value is · ${nav.top_items[0]?'biggest '+esc(nav.top_items[0].name)+' '+esc(compactIsk(nav.top_items[0].value))+' · ':''}${num(nav.top_items.length)} holdings</summary>
   ${table(['Item','Quantity','Jita buy','Value','Share','Too thin'],nav.top_items.map(r=>`<tr${row(r.name)}><td><img class="wealth-type-icon" src="https://images.evetech.net/types/${Number(r.type_id)}/icon?size=32" alt="" loading="lazy"> ${esc(r.name)}</td><td>${num(r.qty)}</td><td>${esc(compactIsk(r.unit))}</td><td><strong>${esc(compactIsk(r.value))}</strong></td><td>${pct(r.share)}</td><td>${r.excess>0?esc(compactIsk(r.excess)):''}</td></tr>`))}
   <details ${section('places')}><summary>Places · ${num(nav.places.length)}</summary>${table(['Place','Value'],nav.places.map(p=>`<tr${row(p.name)}><td>${esc(p.name)}</td><td>${esc(compactIsk(p.value))}</td></tr>`))}</details>
@@ -166,18 +198,34 @@ export function overviewNavCard(d,{esc=plain}={}){
 // Page module, wired like the other app.js page UIs: render(page) returns HTML or null.
 export function netAssetValueUI({api,esc,intro,table,num,date,empty,context,toast}){
  let timer,chartMode='total',data,sequence=0,delay=4000;
- let open={};
+ let open={},staged=new Map(),saving=false,generation=0;
  document.addEventListener('toggle',e=>{const key=e.target.dataset?.wealthSection;if(key&&e.target.isConnected)open[key]=e.target.open;},true);
  // Search and alts filter, saved per main like the other pages (alts hidden by default).
  let filter={q:'',alts:false},filterScope='';
- const loadFilter=()=>{const {me}=context(),key='tools-wealth-view:'+me?.main_id+':'+(me?.inspect?.name||'self');if(key===filterScope)return;filterScope=key;open={};try{const v=JSON.parse(localStorage.getItem(key)||'{}');filter={q:String(v.q||'').slice(0,150),alts:v.alts===true};}catch{filter={q:'',alts:false};}};
+ const loadFilter=()=>{const {me}=context(),key='tools-wealth-view:'+me?.main_id+':'+(me?.inspect?.name||'self');if(key===filterScope)return;filterScope=key;open={};staged.clear();try{const v=JSON.parse(localStorage.getItem(key)||'{}');filter={q:String(v.q||'').slice(0,150),alts:v.alts===true};}catch{filter={q:'',alts:false};}};
  const saveFilter=()=>{try{localStorage.setItem(filterScope,JSON.stringify(filter));}catch{}};
  const altIds=()=>new Set((context().chars||[]).filter(c=>c.parent_id&&c.parent_id!==c.id).map(c=>c.id));
  const root=()=>context().page==='wealth'&&document.querySelector('.wealth-page');
- const refilter=()=>{const r=root();if(r)applyWealthFilter(r,filter);};
+ const refilter=()=>{const r=root();if(r){applyWealthFilter(r,filter);for(const b of r.querySelectorAll('[data-indeterminate]'))b.indeterminate=true;if(saving)for(const b of r.querySelectorAll('[data-wealth-corp], [data-wealth-corp-save], [data-wealth-corp-discard]'))b.disabled=true;}};
+ const pending=()=>corpPendingChanges(data?.corporations,staged);
+ const syncCorp=()=>{
+  const r=root();if(!r)return;
+  for(const c of data?.corporations||[]){
+   const id=Number(c.id),v=corpValues(c,staged),state=corpIncludeState(c,v);
+   for(const b of r.querySelectorAll('[data-wealth-corp="'+id+'"]')){
+    if(b.hasAttribute('data-wealth-corp-all')){b.checked=state==='all';b.indeterminate=state==='some';b.toggleAttribute('data-indeterminate',state==='some');b.disabled=saving;}
+    else{const k=b.dataset.wealthCorpKind;b.checked=v[k];b.disabled=saving||(!corpAvailable(c,k)&&!v[k]);}
+   }
+   const label=r.querySelector('[data-wealth-corp-summary="'+id+'"]');if(label)label.textContent=corpIncludeSummary(v);
+  }
+  const count=pending(),label=r.querySelector('[data-wealth-corp-pending]');if(label)label.textContent=corpPendingText(count);
+  for(const b of r.querySelectorAll('[data-wealth-corp-save], [data-wealth-corp-discard]'))b.disabled=saving||!count;
+ };
+ const canLeave=()=>{if(saving){toast('Saving corporation settings. Please wait.');return false;}if(!pending())return true;if(!window.confirm('Discard unsaved corporation settings?'))return false;staged.clear();return true;};
+ window.addEventListener('beforeunload',e=>{if(saving||pending()){e.preventDefault();e.returnValue='';}});
  document.addEventListener('input',e=>{if(e.target.id!=='wealth-search'||!root())return;filter.q=e.target.value.slice(0,150);saveFilter();refilter();});
  const active=id=>id===sequence&&context().page==='wealth'&&document.querySelector('[data-wealth-root="'+id+'"]');
- const draw=d=>netAssetValueView(d,{esc,table,num,date,empty,chartMode,open,filter,altIds:altIds(),chartWidth:Math.max(320,(document.querySelector('#content')?.clientWidth||934)-34)});
+ const draw=d=>netAssetValueView(d,{esc,table,num,date,empty,chartMode,open,filter,staged,altIds:altIds(),chartWidth:Math.max(320,(document.querySelector('#content')?.clientWidth||934)-34)});
  function schedule(id){
   clearTimeout(timer);
   timer=setTimeout(async()=>{
@@ -193,10 +241,11 @@ export function netAssetValueUI({api,esc,intro,table,num,date,empty,context,toas
   },delay);
  }
  async function update(id,force){
+  if(saving)return;const request=++generation;
   const result=await api('/net-asset-value'+(force?'?refresh=1':''));
   const root=active(id);
-  if(!root)return;
-  data=result;root.innerHTML=draw(data);refilter();delay=4000;
+  if(!root||request!==generation||saving)return;
+  data=result;for(const id of staged.keys())if(!data.corporations?.some(c=>Number(c.id)===id))staged.delete(id);root.innerHTML=draw(data);refilter();delay=4000;
   if(data.refreshing)schedule(id);
  }
  async function render(page){
@@ -211,18 +260,26 @@ export function netAssetValueUI({api,esc,intro,table,num,date,empty,context,toas
   if(d.refreshing)schedule(id);
   return intro('Wealth','Net asset value of linked pilots at Jita buy prices.')+'<div data-wealth-root="'+id+'">'+draw(d)+'</div>';
  }
- document.addEventListener('change',async e=>{
-  const box=e.target.closest?.('input[data-wealth-corp]');const token=sequence;if(!box||!active(token)?.contains(box))return;
-  const id=box.dataset.wealthCorp,boxes=[...document.querySelectorAll('input[data-wealth-corp="'+id+'"]')];
-  const pick=kind=>!!boxes.find(b=>b.dataset.wealthCorpKind===kind)?.checked;
-  boxes.forEach(b=>b.disabled=true);
-  try{const result=await api('/net-asset-value/corporations/'+id,{wallets:pick('wallets'),orders:pick('orders'),assets:pick('assets'),contracts:pick('contracts')});const panel=active(token);if(!panel)return;
-   data=result;panel.innerHTML=draw(data);refilter();if(data.refreshing)schedule(token);}
-  catch(error){toast(error.message);box.checked=!box.checked;boxes.forEach(b=>b.disabled=false);}
+ document.addEventListener('change',e=>{
+  const box=e.target.closest?.('input[data-wealth-corp]');if(saving||!box||!active(sequence)?.contains(box))return;
+  const id=Number(box.dataset.wealthCorp),c=data?.corporations?.find(c=>Number(c.id)===id);if(!c)return;
+  const k=box.dataset.wealthCorpKind,v=box.hasAttribute('data-wealth-corp-all')?corpIncludeAll(c,box.checked):{...corpValues(c,staged),[k]:box.checked&&corpAvailable(c,k)};
+  if(CORP_KEYS.every(k=>v[k]===!!c[k]))staged.delete(id);else staged.set(id,v);
+  syncCorp();
  });
  document.addEventListener('click',async e=>{
   const root=active(sequence);
   if(!root||!root.contains(e.target))return;
+  if(e.target.closest('[data-wealth-corp-discard]')){if(!saving){staged.clear();syncCorp();}return;}
+  if(e.target.closest('[data-wealth-corp-save]')){
+   if(saving||!pending())return;
+   const changes=(data?.corporations||[]).filter(c=>staged.has(Number(c.id))&&CORP_KEYS.some(k=>!!c[k]!==!!staged.get(Number(c.id))[k])).map(c=>({id:Number(c.id),...staged.get(Number(c.id))}));
+   const token=sequence;saving=true;++generation;clearTimeout(timer);syncCorp();
+   try{const result=await api('/net-asset-value/corporations/batch',{changes});staged.clear();if(active(token)){data=result;root.innerHTML=draw(data);}}
+   catch(error){toast(error.message);}
+   finally{saving=false;if(active(token)){refilter();syncCorp();if(data?.refreshing)schedule(token);}}
+   return;
+  }
   const alts=e.target.closest('[data-wealth-alts]');
   if(alts){filter.alts=!filter.alts;saveFilter();alts.setAttribute('aria-pressed',String(filter.alts));alts.textContent=filter.alts?'Hide alts':'Show alts';refilter();return;}
   if(e.target.closest('[data-wealth-clear]')){filter.q='';saveFilter();const input=document.querySelector('#wealth-search');if(input)input.value='';refilter();return;}
@@ -232,5 +289,5 @@ export function netAssetValueUI({api,esc,intro,table,num,date,empty,context,toas
   b.disabled=true;
   try{await update(sequence,true);}catch(error){toast(error.message);b.disabled=false;}
  });
- return {render};
+ return {render,canLeave};
 }

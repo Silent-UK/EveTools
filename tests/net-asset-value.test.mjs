@@ -4,9 +4,9 @@ import {mkdtempSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {openStore} from '../lib/store.mjs';
-import {CORP_ASSET_SCOPE,CORP_CONTRACT_SCOPE,VOLUME_READS_PER_RUN,unitPrice,absorbable,isExcluded,collectHoldings,valueNav,summariseNav,charactersFromSnapshots,productionInProgress,netAssetValueService,pendingContractItems,saveHistoryPoint,navStore,HOURLY_DAYS,navCorporations,saveNavCorporation,CORP_WALLET_SCOPE,CORP_ORDER_SCOPE} from '../lib/net-asset-value.mjs';
+import {netAssetValueRoutes,CORP_ASSET_SCOPE,CORP_CONTRACT_SCOPE,VOLUME_READS_PER_RUN,unitPrice,absorbable,isExcluded,collectHoldings,valueNav,summariseNav,charactersFromSnapshots,productionInProgress,netAssetValueService,pendingContractItems,saveHistoryPoint,navStore,HOURLY_DAYS,navCorporations,saveNavCorporation,CORP_WALLET_SCOPE,CORP_ORDER_SCOPE} from '../lib/net-asset-value.mjs';
 import {managementStore} from '../lib/management.mjs';
-import {netAssetValueView,wealthRowVisible,wealthFilterSummary,breakdownBar,historyChart,compactIsk,overviewNavCard} from '../public/net-asset-value-view.mjs';
+import {corpIncludeAll,corpIncludeState,corpPendingChanges,netAssetValueView,wealthRowVisible,wealthFilterSummary,breakdownBar,historyChart,compactIsk,overviewNavCard} from '../public/net-asset-value-view.mjs';
 import {jitaPricing} from '../lib/pi.mjs';
 const JITA_STATION=60003760;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -495,5 +495,88 @@ test('a denied corporation read never falls back to the private copy',async()=>{
   assert.equal(next.status.degraded,true);
   assert.doesNotMatch(JSON.stringify(next),/private details/);
   assert.equal(db.prepare('SELECT COUNT(*) n FROM nav_corp_data').get().n,0);
+ }finally{db.close();rmSync(dir,{recursive:true,force:true});}
+});
+
+test('corporation settings are available before a valuation and stage only readable values',()=>{
+ const c={id:98000001,name:'Alt Holdings',pilots:['Alpha'],readers:{wallets:'Banker'},wallets:false,orders:false,assets:false,contracts:false};
+ const staged=new Map([[c.id,corpIncludeAll(c,true)]]);
+ assert.deepEqual(staged.get(c.id),{wallets:true,orders:true,assets:false,contracts:false});
+ assert.equal(corpIncludeState(c,staged.get(c.id)),'all');
+ assert.equal(corpIncludeState(c,{wallets:true,orders:false}),'some');
+ assert.equal(corpPendingChanges([c],staged),2);
+ const html=netAssetValueView({nav:null,corporations:[c],refreshing:true},{...helpers,staged});
+ assert.match(html,/data-wealth-corp-all checked/);
+ assert.match(html,/data-wealth-corp-kind="assets" disabled/);
+ assert.match(html,/2 unsaved changes/);
+ assert.match(html,/Save changes/);
+});
+
+test('previous settings show only while the old readers and roster remain authorized',async()=>{
+ const dir=mkdtempSync(join(tmpdir(),'tools-nav-')),db=openStore(dir);
+ try{
+  corpFixture(db);
+  const service=netAssetValueService(db,corpEve(),{type},async()=>[]);
+  saveNavCorporation(db,1,98000001,{wallets:true});
+  await service.compute(1,101);
+  saveNavCorporation(db,1,98000001,{wallets:false});
+  const old=service.read(1,101,{force:true});
+  assert.equal(old.nav.total,1800);assert.equal(old.previous_settings,true);
+  assert.equal(service.read(1,101,{summary:true}).nav,null);
+  db.prepare("UPDATE snapshots SET data=? WHERE character_id=102 AND kind='roles'").run(JSON.stringify({corporation_id:98000001,roles:[]}));
+  assert.equal(service.read(1,101).nav,null,'old private wallets do not remain visible after role loss');
+  await service.wait(1);
+  assert.equal(service.read(1,101).nav.total,300);
+ }finally{db.close();rmSync(dir,{recursive:true,force:true});}
+});
+
+test('slow corporate reads are bounded, deduplicated and never save partial history',async()=>{
+ const dir=mkdtempSync(join(tmpdir(),'tools-nav-')),db=openStore(dir);
+ try{
+  corpFixture(db);const eve=corpEve();let finish,reads=0;
+  eve.get=()=>{reads++;return new Promise(resolve=>{finish=resolve;});};
+  const service=netAssetValueService(db,eve,{type},async()=>[],{corpReadBudget:10});
+  saveNavCorporation(db,1,98000001,{wallets:true});
+  const first=await service.compute(1,101);
+  assert.equal(first.status.degraded,true);assert.match(first.nav.characters.find(c=>c.corporation).unavailable.wallets,/Still loading/);
+  assert.equal(service.history(1).length,0);
+  await service.compute(1,101);assert.equal(reads,1);
+  finish([{balance:1500}]);await new Promise(resolve=>setImmediate(resolve));
+  const final=await service.compute(1,101);assert.equal(final.nav.total,1800);assert.equal(final.status.degraded,false);assert.equal(reads,1);
+ }finally{db.close();rmSync(dir,{recursive:true,force:true});}
+});
+
+test('malformed cached corp data is isolated and replaced by a valid read',async()=>{
+ const dir=mkdtempSync(join(tmpdir(),'tools-nav-')),db=openStore(dir);
+ try{
+  corpFixture(db);const eve=corpEve(),service=netAssetValueService(db,eve,{type},async()=>[]);
+  saveNavCorporation(db,1,98000001,{wallets:true});
+  await service.compute(1,101);
+  db.prepare("UPDATE nav_corp_data SET data=?").run(JSON.stringify({bad:true}));
+  const r=await service.compute(1,101);assert.equal(r.nav.total,1800);assert.equal(r.status.degraded,false);
+  assert.equal(eve.calls.filter(p=>p.endsWith('/wallets')).length,2);
+ }finally{db.close();rmSync(dir,{recursive:true,force:true});}
+});
+
+test('a validated batch saves atomically and rejects unauthorized corporations',async()=>{
+ const dir=mkdtempSync(join(tmpdir(),'tools-nav-')),db=openStore(dir);
+ try{
+  corpFixture(db);db.exec("CREATE TABLE IF NOT EXISTS service_plugin_settings(plugin TEXT PRIMARY KEY,enabled INTEGER)");
+  const routes={},eve=corpEve();
+  const service=netAssetValueRoutes({get:()=>{},post:(p,fn)=>{routes[p]=fn;}},{db,eve,cat:{type},jitaQuotes:async()=>[]});
+  const batch=routes['/api/net-asset-value/corporations/batch'];
+  const call=(body,extra={})=>{const out={};const res={sendStatus:s=>{out.status=s;},status:s=>{out.status=s;return {json:j=>{out.json=j;}};},json:j=>{out.status=200;out.json=j;}};batch({session:{user_id:1,main_id:101},body,...extra},res);return out;};
+  const c={id:98000001,wallets:true,orders:false,assets:false,contracts:false};
+  assert.equal(call({changes:[c]}).status,403);
+  db.exec("INSERT INTO service_plugin_settings VALUES('wealth',1)");
+  assert.equal(call({changes:[c]},{inspect:{}}).status,403);
+  assert.equal(call({changes:[c]},{recruit:true}).status,403);
+  assert.equal(call({changes:[c,c]}).status,400);
+  assert.equal(call({changes:[c,{...c,id:98000099}]}).status,404);
+  assert.equal(navCorporations(db,1)[0].wallets,false);
+  assert.equal(call({changes:[c]}).status,200);
+  await service.wait(1);
+  assert.equal(navCorporations(db,1)[0].wallets,true);
+  assert.equal(eve.calls.filter(p=>p.endsWith('/wallets')).length,1);
  }finally{db.close();rmSync(dir,{recursive:true,force:true});}
 });

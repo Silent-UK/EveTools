@@ -26,6 +26,6 @@ test('fresh 1.2 install uses only the operator corporation, no seeded pilots, pu
  t.after(()=>new Promise(resolve=>server.close(resolve)));
  const url='http://127.0.0.1:'+server.address().port;
  const health=await (await fetch(url+'/health')).json();
- assert.equal(health.version,'1.2.0');assert.equal(health.ok,true);
+ assert.equal(health.version,'1.2.1');assert.equal(health.ok,true);
  for(const path of ['/api/admin/system-health','/api/net-asset-value'])assert.ok([401,403].includes((await fetch(url+path)).status));
 });

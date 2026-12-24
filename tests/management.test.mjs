@@ -59,7 +59,7 @@ test('auto enrolment verifies corporation, removes lost access, restores eligibi
  corporation=123;db.prepare('UPDATE group_affiliations SET expires=0').run();assert.deepEqual(grants(db,1),[]);await service.check(1);assert.equal(db.prepare('SELECT status FROM group_members').get().status,'ineligible');assert.deepEqual(grants(db,1),[]);
  corporation=668298004;db.prepare('UPDATE group_affiliations SET expires=0').run();await service.check(1);assert.deepEqual(grants(db,1),['corp-moons']);
  db.prepare("UPDATE group_members SET status='rejected'").run();await service.check(1);assert.equal(db.prepare('SELECT status FROM group_members').get().status,'rejected');assert.deepEqual(grants(db,1),[]);
- db.prepare("UPDATE group_members SET status='approved'").run();db.prepare('UPDATE group_affiliations SET expires=0').run();failed=true;await service.check(1);assert.deepEqual(grants(db,1),[]);const prior=calls;await service.check(1);assert.equal(calls,prior);
+ db.prepare("UPDATE group_members SET status='approved'").run();db.prepare('UPDATE group_affiliations SET expires=0').run();failed=true;await service.check(1);assert.equal(db.prepare('SELECT status FROM group_members').get().status,'approved');assert.deepEqual(grants(db,1),[]);const prior=calls;await service.check(1);assert.equal(calls,prior);
 }));
 test('corporation and skill auto-enrol requirements must be met by the same pilot',()=>enrolStore(async db=>{
  const rules=[{kind:'corporation',id:668298004},{kind:'skill',id:3347,level:5}],now=Date.now();
